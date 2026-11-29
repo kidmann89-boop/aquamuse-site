@@ -2061,13 +2061,71 @@ if (productModal) {
     });
   };
 
+  const catalogSwipeMedia = window.matchMedia("(max-width: 980px), (pointer: coarse)");
+  const syncCatalogCardGallery = (opener) => {
+    if (!catalogSwipeMedia.matches || !opener.matches(".catalog-product-card")) return;
+    const media = opener.querySelector(".catalog-product-media");
+    const product = catalogProducts[opener.dataset.productOpen];
+    if (!media || !product) return;
+    media.querySelector(".catalog-card-gallery")?.remove();
+    media.querySelector(".catalog-photo-count")?.remove();
+    media.classList.remove("has-swipe-gallery");
+    const images = (product.images || []).filter((item, index, all) => item.src && all.findIndex((other) => other.src === item.src) === index);
+    if (images.length < 2) return;
+
+    const gallery = document.createElement("span");
+    gallery.className = "catalog-card-gallery";
+    images.forEach((item) => {
+      const img = document.createElement("img");
+      img.src = item.src;
+      img.alt = "";
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.draggable = false;
+      gallery.appendChild(img);
+    });
+    const counter = document.createElement("span");
+    counter.className = "catalog-photo-count";
+    counter.textContent = `1 / ${images.length}`;
+    gallery.addEventListener("scroll", () => {
+      const index = Math.round(gallery.scrollLeft / (gallery.clientWidth || 1));
+      counter.textContent = `${Math.min(images.length, index + 1)} / ${images.length}`;
+    }, { passive: true });
+
+    // Let the browser scroll both the photo strip and the page naturally.
+    let start = null;
+    gallery.addEventListener("touchstart", (event) => {
+      const touch = event.touches.length === 1 ? event.touches[0] : null;
+      start = touch ? { x: touch.clientX, y: touch.clientY } : null;
+      opener.dataset.suppressPhotoClickUntil = "0";
+    }, { passive: true });
+    gallery.addEventListener("touchmove", (event) => {
+      if (!start || event.touches.length !== 1) return;
+      const dx = Math.abs(event.touches[0].clientX - start.x);
+      const dy = Math.abs(event.touches[0].clientY - start.y);
+      if (dx > 12 && dx > dy) opener.dataset.suppressPhotoClickUntil = String(Date.now() + 700);
+    }, { passive: true });
+    gallery.addEventListener("touchend", () => { start = null; }, { passive: true });
+    gallery.addEventListener("touchcancel", () => { start = null; }, { passive: true });
+    media.append(gallery, counter);
+    media.classList.add("has-swipe-gallery");
+  };
+  catalogSwipeMedia.addEventListener("change", () => productOpeners.forEach(syncCatalogCardGallery));
+
   const bindCatalogProductOpener = (opener) => {
     if (!opener || opener.dataset.productBound === "1") {
       return;
     }
 
     opener.dataset.productBound = "1";
+    opener.addEventListener("click", (event) => {
+      if (Date.now() < Number(opener.dataset.suppressPhotoClickUntil || 0)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    }, true);
     opener.addEventListener("click", openProductModal);
+    syncCatalogCardGallery(opener);
   };
 
   const refreshProductOpeners = () => {
@@ -3017,6 +3075,7 @@ if (productModal) {
       if (hoverImage && product.images?.length) {
         hoverImage.src = (product.images[1] || product.images[0]).src;
       }
+      syncCatalogCardGallery(opener);
       opener.classList.toggle("has-discount", product.discountPercent > 0);
       opener.classList.toggle("has-new-arrival", product.isNewArrival);
       if (product.discountPercent > 0) {
