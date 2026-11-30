@@ -670,12 +670,6 @@ const initDiscountAlert = () => {
 initDiscountAlert();
 initHomeFeaturedCatalog();
 
-const getProductCardUrl = (productCode) => {
-  const match = String(productCode || "").match(/\bAQ\s*(\d+)\b/i);
-  if (!match) return "";
-  return `https://aquamuse.store/catalog.html?product=AQ${Number(match[1])}#catalog-list`;
-};
-
 const initCartPage = () => {
   const page = document.querySelector("[data-cart-page]");
   const list = document.querySelector("[data-cart-list]");
@@ -749,8 +743,7 @@ const initCartPage = () => {
           const sizeText = item.size ? `, \u0440\u0430\u0437\u043c\u0435\u0440 "${item.size}"` : "";
           const priceText = item.price ? `, \u043f\u043e \u0446\u0435\u043d\u0435 "${item.price}"` : "";
           const discountText = item.discountPercent ? `, \u0441\u043a\u0438\u0434\u043a\u0430 -${item.discountPercent}%` : "";
-          const productUrl = getProductCardUrl(item.productCode);
-          return `${index + 1}. "${item.title || "\u0422\u043e\u0432\u0430\u0440"}"${sizeText}${priceText}${discountText}${productUrl ? `\n${productUrl}` : ""}`;
+          return `${index + 1}. "${item.title || "\u0422\u043e\u0432\u0430\u0440"}"${sizeText}${priceText}${discountText}`;
         });
         const text = `\u042f \u0431\u044b \u0445\u043e\u0442\u0435\u043b\u0430 \u0437\u0430\u043a\u0430\u0437\u0430\u0442\u044c:\n${lines.join("\n")}\n\n\u0418\u0442\u043e\u0433: ${cartSummary.text}`;
         whatsappButton.href = `https://wa.me/996550333087?text=${encodeURIComponent(text)}`;
@@ -2731,9 +2724,7 @@ if (productModal) {
     const sizeText = selectedSize ? ', \u0440\u0430\u0437\u043c\u0435\u0440 "' + selectedSize + '"' : "";
     const price = getProductOrderPriceText(product, selectedSize);
     const priceText = price ? ', \u043f\u043e \u0446\u0435\u043d\u0435 "' + price + '"' : "";
-    const productUrl = getProductCardUrl(product.productCode || product.sku);
-    const text = '\u042f \u0431\u044b \u0445\u043e\u0442\u0435\u043b\u0430 \u0437\u0430\u043a\u0430\u0437\u0430\u0442\u044c "' + product.title + '"' + sizeText + priceText + '.'
-      + (productUrl ? `\n\nКарточка товара: ${productUrl}` : "");
+    const text = '\u042f \u0431\u044b \u0445\u043e\u0442\u0435\u043b\u0430 \u0437\u0430\u043a\u0430\u0437\u0430\u0442\u044c "' + product.title + '"' + sizeText + priceText + '.';
 
     productWhatsapp.href = 'https://wa.me/996550333087?text=' + encodeURIComponent(text);
   };
