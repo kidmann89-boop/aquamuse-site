@@ -2200,7 +2200,21 @@ if (productModal) {
     return card;
   };
 
+  const sortCatalogByAq = () => {
+    if (!catalogGrid) return;
+    const aqNumber = (card) => {
+      const code = card.dataset.productCode || catalogProducts[card.dataset.productOpen]?.productCode || "";
+      const match = String(code).match(/^AQ(\d+(?:\.\d+)?)$/i);
+      return match ? Number(match[1]) : -Infinity;
+    };
+    [...productOpeners]
+      .filter((card) => card.parentElement === catalogGrid)
+      .sort((left, right) => aqNumber(right) - aqNumber(left))
+      .forEach((card) => catalogGrid.insertBefore(card, catalogEmpty));
+  };
+
   const applyCatalogFilter = () => {
+    sortCatalogByAq();
     let visibleCount = 0;
 
     productOpeners.forEach((opener) => {
