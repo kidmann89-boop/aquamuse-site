@@ -2644,7 +2644,6 @@ input, select, textarea {
     scrollbar-width: none;
   }
   .discount-alert-track {
-    justify-content: flex-start;
     overflow: visible;
   }
   .discount-alert-item {
