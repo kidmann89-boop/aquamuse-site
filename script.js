@@ -824,110 +824,121 @@ if (form) {
 }
 
 const sizeCalculator = document.querySelector("[data-size-calculator]");
+const braBands = [
+  [60, 28], [65, 30], [70, 32], [75, 34], [80, 36],
+  [85, 38], [90, 40], [95, 42], [100, 44]
+];
+const braCups = [
+  ["A", "A"], ["B", "B"], ["C", "C"], ["D", "D"], ["E", "DD"],
+  ["F", "E"], ["G", "F"], ["H", "FF"], ["I", "G"], ["J", "GG"],
+  ["K", "H"], ["L", "HH"], ["M", "J"], ["N", "JJ"], ["O", "K"]
+];
+const aquamuseCupUpperBounds = [14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34];
 
-function getRecommendedBand(inputBand) {
-  const adjustment = inputBand <= 80 ? 5 : 7;
-  const adjustedBand = inputBand - adjustment;
-
-  return {
-    adjustment,
-    adjustedBand,
-    band: Math.floor(adjustedBand / 5) * 5
-  };
+function parseBraMeasurement(value) {
+  const text = value.trim();
+  return /^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(text) ? Number(text.replace(",", ".")) : NaN;
 }
 
-function getUkBand(euBand) {
-  return Math.round(euBand / 2.5 + 4);
+function roundBraMeasurementInches(cm, step) {
+  const lower = step * Math.floor(cm / 2.54 / step);
+  // Compare the original measurement to the midpoint in cm so decimal ties round up.
+  const midpointCm = (2 * lower + step) * 127 / 100;
+  return cm < midpointCm ? lower : lower + step;
 }
 
-function getCupByStep(step, cups) {
-  if (step < 1 || step > cups.length) {
-    return "";
+function calculateBraSize(bandCm, bustCm, method) {
+  let band;
+  let cupIndex;
+
+  if (method === "inches") {
+    const bandUK = roundBraMeasurementInches(bandCm, 2);
+    band = braBands.find(([, uk]) => uk === bandUK);
+    // Rounding commutes with subtraction of the whole-number UK band.
+    cupIndex = roundBraMeasurementInches(bustCm, 1) - bandUK - 1;
+  } else {
+    const correctionCm = bandCm < 77.5 ? 5 : bandCm < 88 ? 7 : 10;
+    const bandEU = 5 * Math.round((bandCm - correctionCm) / 5);
+    band = braBands.find(([eu]) => eu === bandEU);
+    if (bustCm < bandCm + 12) return null;
+    // Compare against the exact difference boundaries in the original units.
+    cupIndex = aquamuseCupUpperBounds.findIndex((limit) => bustCm < bandCm + limit);
   }
 
-  return cups[step - 1];
-}
+  const cup = braCups[cupIndex];
+  if (!band || !cup) return null;
 
-function calculateBraSize(bandCm, bustCm) {
-  const inputBand = Number(bandCm);
-  const inputBust = Number(bustCm);
-
-  if (!Number.isFinite(inputBand) || !Number.isFinite(inputBust)) {
-    return { error: "Введите оба измерения в сантиметрах." };
-  }
-
-  if (inputBand < 65 || inputBand > 160) {
-    return { error: "Обхват под грудью должен быть от 65 до 160 см." };
-  }
-
-  if (inputBust <= inputBand) {
-    return { error: "Обхват по груди должен быть больше обхвата под грудью." };
-  }
-
-  const { band } = getRecommendedBand(inputBand);
-  const difference = inputBust - inputBand;
-
-  if (Number.isNaN(band) || band < 55 || band > 120 || difference < 2 || difference > 40) {
-    return { error: "Проверьте измерения: похоже, одно из значений введено некорректно." };
-  }
-
-  const euCups = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "R", "S", "T", "U"];
-  const ukCups = ["A", "B", "C", "D", "DD", "E", "F", "FF", "G", "GG", "H", "HH", "J", "JJ", "K", "KK", "L", "LL"];
-  const euCupStep = Math.round(difference / 2);
-  const ukCupStep = Math.round(difference / 2.54);
-  const euCup = getCupByStep(euCupStep, euCups);
-  const ukCup = getCupByStep(ukCupStep, ukCups);
-
-  if (!euCup || !ukCup) {
-    return { error: "Размер получился вне стандартной сетки. Лучше прийти на очный подбор." };
-  }
-
-  const euSize = `${band}${euCup}`;
-  const ukSize = `${getUkBand(band)}${ukCup}`;
-  const alternativeBand = band + 5;
-  const alternativeEuCup = getCupByStep(euCupStep - 1, euCups);
-  const alternativeUkCup = getCupByStep(ukCupStep - 1, ukCups);
-  const alternative = alternativeEuCup && alternativeUkCup
-    ? `EU ${alternativeBand}${alternativeEuCup} / UK ${getUkBand(alternativeBand)}${alternativeUkCup}`
-    : "";
-
-  return {
-    size: `EU ${euSize} / UK ${ukSize}`,
-    euSize,
-    note: "Это стартовая точка для примерки. Финальную посадку лучше подтвердить на примерке.",
-    alternative
-  };
+  return { euSize: `${band[0]}${cup[0]}`, ukSize: `${band[1]}${cup[1]}` };
 }
 
 if (sizeCalculator) {
+  const band = sizeCalculator.elements.namedItem("band");
+  const bust = sizeCalculator.elements.namedItem("bust");
+  const method = sizeCalculator.elements.namedItem("method");
+  const bandError = sizeCalculator.querySelector("[data-size-band-error]");
+  const bustError = sizeCalculator.querySelector("[data-size-bust-error]");
+  const panel = sizeCalculator.querySelector("[data-size-panel]");
   const result = sizeCalculator.querySelector("[data-size-result]");
+  const ukResult = sizeCalculator.querySelector("[data-size-uk-result]");
   const note = sizeCalculator.querySelector("[data-size-note]");
-  const alternative = sizeCalculator.querySelector("[data-size-alternative]");
+  const bookingLink = sizeCalculator.querySelector("[data-size-booking-link]");
   const catalogLink = sizeCalculator.querySelector("[data-size-catalog-link]");
   const saveStatus = sizeCalculator.querySelector("[data-size-save-status]");
   let latestSave;
 
+  bookingLink.href = whatsappUrl;
+
+  const setMeasurementError = (input, hint, message) => {
+    input.setAttribute("aria-invalid", String(Boolean(message)));
+    hint.textContent = message;
+    hint.hidden = !message;
+  };
+
+  const clearCalculation = () => {
+    panel.hidden = true;
+    latestSave = undefined;
+    saveStatus.textContent = "";
+  };
+
+  sizeCalculator.addEventListener("input", () => {
+    clearCalculation();
+    setMeasurementError(band, bandError, "");
+    setMeasurementError(bust, bustError, "");
+  });
+
   sizeCalculator.addEventListener("submit", (event) => {
     event.preventDefault();
-    const data = new FormData(sizeCalculator);
-    const bandCm = Number(data.get("band"));
-    const bustCm = Number(data.get("bust"));
-    const calculated = calculateBraSize(bandCm, bustCm);
-    latestSave = undefined;
-    if (saveStatus) saveStatus.textContent = "";
+    clearCalculation();
+    const bandCm = parseBraMeasurement(band.value);
+    const bustCm = parseBraMeasurement(bust.value);
+    const bandMessage = !Number.isFinite(bandCm) || bandCm <= 0 ? "Введите число больше нуля." : "";
+    let bustMessage = "";
+    if (!Number.isFinite(bustCm) || bustCm <= 0) {
+      bustMessage = "Введите число больше нуля.";
+    } else if (!bandMessage && bustCm <= bandCm) {
+      bustMessage = "Обхват по груди должен быть больше обхвата под грудью.";
+    }
 
-    if (calculated.error) {
-      result.textContent = "-";
-      note.textContent = calculated.error;
-      if (alternative) {
-        alternative.textContent = "";
-        alternative.hidden = true;
-      }
-      if (catalogLink) {
-        catalogLink.hidden = true;
-      }
+    setMeasurementError(band, bandError, bandMessage);
+    setMeasurementError(bust, bustError, bustMessage);
+    if (bandMessage || bustMessage) {
+      (bandMessage ? band : bust).focus();
       return;
     }
+
+    const calculated = calculateBraSize(bandCm, bustCm, method.value);
+    ukResult.hidden = !calculated;
+    note.hidden = !calculated;
+    catalogLink.hidden = !calculated;
+    panel.hidden = false;
+    if (!calculated) {
+      result.textContent = "Поможем подобрать размер по твоим меркам";
+      return;
+    }
+
+    result.textContent = `Твой стартовый размер — ${calculated.euSize}`;
+    ukResult.textContent = `В британской сетке — ${calculated.ukSize}`;
+    catalogLink.href = `catalog.html?category=byustgaltery&size=${encodeURIComponent(calculated.euSize)}#catalog-list`;
 
     const save = fetch("https://admin.aquamuse.store/api/size-calculator-submissions", {
       method: "POST",
@@ -935,27 +946,14 @@ if (sizeCalculator) {
       credentials: "omit",
       referrerPolicy: "no-referrer",
       keepalive: true,
-      body: JSON.stringify({ bandCm, bustCm, size: calculated.size })
+      body: JSON.stringify({ bandCm, bustCm, size: `EU ${calculated.euSize} / UK ${calculated.ukSize}` })
     });
     latestSave = save;
     save.then((response) => {
       if (!response.ok) throw new Error("Size calculator submission failed");
     }).catch(() => {
-      if (saveStatus && latestSave === save) saveStatus.textContent = "Не удалось сохранить мерки.";
+      if (latestSave === save) saveStatus.textContent = "Не удалось сохранить мерки.";
     });
-
-    result.textContent = calculated.size;
-    note.textContent = calculated.note;
-    if (alternative) {
-      alternative.textContent = calculated.alternative
-        ? `Альтернативный размер, если хотите немного свободнее: ${calculated.alternative}`
-        : "";
-      alternative.hidden = !calculated.alternative;
-    }
-    if (catalogLink) {
-      catalogLink.href = `catalog.html?category=byustgaltery&size=${encodeURIComponent(calculated.euSize)}#catalog-list`;
-      catalogLink.hidden = false;
-    }
   });
 }
 

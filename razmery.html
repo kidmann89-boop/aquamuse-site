@@ -6,7 +6,7 @@
   <title>Калькулятор размеров - Aquamuse Бишкек</title>
   <meta name="description" content="Гид Aquamuse по размеру бюстгальтера: как снять мерки, рассчитать ориентир, проверить посадку по поясу, чашке, косточкам и бретелям.">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=20261207-mobile-alert">
+  <link rel="stylesheet" href="styles.css?v=20261207-calculator-fit">
 </head>
 <body>
   <header class="site-header"><a class="brand" href="index.html"><img src="assets/logo-aquamuse.svg" alt="Aquamuse"></a><button class="nav-toggle" type="button" aria-label="Меню" aria-expanded="true" aria-controls="main-nav"><span></span><span></span><span></span></button><nav id="main-nav" class="main-nav open"><a href="podbor-byustgaltera-bishkek.html">Подбор</a><a href="catalog.html">Каталог</a><a href="razmery.html">Калькулятор размеров</a><a href="kontakty.html">Контакты</a></nav><a class="header-cta" href="https://wa.me/996550333087?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%20%D0%A5%D0%BE%D1%87%D1%83%20%D0%B7%D0%B0%D0%BF%D0%B8%D1%81%D0%B0%D1%82%D1%8C%D1%81%D1%8F%20%D0%BD%D0%B0%20%D0%BF%D0%BE%D0%B4%D0%B1%D0%BE%D1%80%20%D0%B1%D0%B5%D0%BB%D1%8C%D1%8F%20%D0%B2%20Aquamuse.">WhatsApp</a><a class="header-social" href="https://www.instagram.com/aquamuse.kg?igsh=Z3l3c3MxdXA5Ynk5" target="_blank" rel="noopener" aria-label="Instagram Aquamuse"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="5"></rect><circle cx="12" cy="12" r="3.2"></circle><path d="M16.8 7.2h.01"></path></svg></a></header>
@@ -80,17 +80,32 @@
           <li>Если пояс задирается, часто нужен меньший объем под грудью.</li>
         </ul>
       </div>
-      <form class="calculator-card" data-size-calculator>
-        <label>Обхват под грудью, см <input type="number" inputmode="decimal" min="65" max="160" step="1" name="band" placeholder="например 85"></label>
-        <label>Обхват по груди, см <input type="number" inputmode="decimal" min="60" max="180" step="1" name="bust" placeholder="например 100"></label>
+      <form class="calculator-card" data-size-calculator novalidate>
+        <label>
+          Метод расчёта
+          <select name="method">
+            <option value="aquamuse">Aquamuse</option>
+            <option value="inches">По меркам в дюймах</option>
+          </select>
+        </label>
+        <div class="calculator-field">
+          <label for="calculator-band">Обхват под грудью, см</label>
+          <input id="calculator-band" type="text" inputmode="decimal" name="band" placeholder="например 76" aria-describedby="calculator-band-error" required>
+          <small id="calculator-band-error" class="calculator-error" data-size-band-error hidden></small>
+        </div>
+        <div class="calculator-field">
+          <label for="calculator-bust">Обхват по груди, см</label>
+          <input id="calculator-bust" type="text" inputmode="decimal" name="bust" placeholder="например 91" aria-describedby="calculator-bust-error" required>
+          <small id="calculator-bust-error" class="calculator-error" data-size-bust-error hidden></small>
+        </div>
         <button class="button primary" type="submit">Определить размер</button>
-        <div data-size-save-status role="status"></div>
-        <div class="calculator-result" aria-live="polite">
-          <span class="result-label">Ваш ориентир</span>
-          <strong data-size-result>-</strong>
-          <p data-size-note>Введите мерки, чтобы увидеть результат.</p>
-          <p class="calculator-alternative" data-size-alternative hidden></p>
-          <a class="button secondary calculator-result-action" href="catalog.html#catalog-list" data-size-catalog-link hidden>Смотреть бюстгальтеры моего размера</a>
+        <div class="calculator-result" data-size-panel aria-live="polite" hidden>
+          <strong data-size-result></strong>
+          <p data-size-uk-result></p>
+          <p data-size-note>С этого размера можно начать примерку. Посадка зависит от формы груди и модели бюстгальтера.</p>
+          <a class="button primary calculator-result-action" href="kontakty.html" data-size-booking-link>Записаться на примерку</a>
+          <a class="text-link" href="catalog.html#catalog-list" data-size-catalog-link>Смотреть бюстгальтеры моего размера</a>
+          <p data-size-save-status role="status"></p>
         </div>
       </form>
     </section>
@@ -169,6 +184,6 @@
     </section>
   </main>
   <footer class="site-footer"><div><a class="brand" href="index.html"><img src="assets/logo-aquamuse.svg" alt="Aquamuse"></a><p>Женское белье и профессиональный подбор бюстгальтера в Бишкеке.</p></div><nav><a href="catalog.html">Каталог</a><a href="kontakty.html">Контакты</a></nav><p class="footer-note">© 2026 Aquamuse.</p></footer>
-  <script src="script.js?v=20261207-calculator-records"></script>
+  <script src="script.js?v=20261207-calculator-fit"></script>
 </body>
 </html>

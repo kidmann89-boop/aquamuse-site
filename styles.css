@@ -2476,6 +2476,20 @@ input, select, textarea {
   box-shadow: var(--shadow);
 }
 
+.calculator-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.calculator-error {
+  color: var(--wine);
+}
+
+.calculator-field input[aria-invalid="true"] {
+  border-color: var(--wine);
+}
+
 .calculator-result {
   display: grid;
   gap: 8px;
@@ -2499,17 +2513,13 @@ input, select, textarea {
   font-family: var(--display-font);
   font-size: clamp(24px, 3vw, 32px);
   line-height: 1.08;
-  white-space: nowrap;
 }
+
+.calculator-result p:empty { display: none; }
 
 .calculator-result p {
   margin: 0;
   color: var(--muted);
-}
-
-.calculator-result .calculator-alternative {
-  color: var(--wine);
-  font-weight: 700;
 }
 
 .calculator-result-action {
