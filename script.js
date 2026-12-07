@@ -904,11 +904,17 @@ if (sizeCalculator) {
   const note = sizeCalculator.querySelector("[data-size-note]");
   const alternative = sizeCalculator.querySelector("[data-size-alternative]");
   const catalogLink = sizeCalculator.querySelector("[data-size-catalog-link]");
+  const saveStatus = sizeCalculator.querySelector("[data-size-save-status]");
+  let latestSave;
 
   sizeCalculator.addEventListener("submit", (event) => {
     event.preventDefault();
     const data = new FormData(sizeCalculator);
-    const calculated = calculateBraSize(data.get("band"), data.get("bust"));
+    const bandCm = Number(data.get("band"));
+    const bustCm = Number(data.get("bust"));
+    const calculated = calculateBraSize(bandCm, bustCm);
+    latestSave = undefined;
+    if (saveStatus) saveStatus.textContent = "";
 
     if (calculated.error) {
       result.textContent = "-";
@@ -922,6 +928,21 @@ if (sizeCalculator) {
       }
       return;
     }
+
+    const save = fetch("https://admin.aquamuse.store/api/size-calculator-submissions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+      keepalive: true,
+      body: JSON.stringify({ bandCm, bustCm, size: calculated.size })
+    });
+    latestSave = save;
+    save.then((response) => {
+      if (!response.ok) throw new Error("Size calculator submission failed");
+    }).catch(() => {
+      if (saveStatus && latestSave === save) saveStatus.textContent = "Не удалось сохранить мерки.";
+    });
 
     result.textContent = calculated.size;
     note.textContent = calculated.note;
