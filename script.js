@@ -839,18 +839,25 @@ function parseBraMeasurement(value) {
   return /^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(text) ? Number(text.replace(",", ".")) : NaN;
 }
 
-function calculateBraSize(bandCm, bustCm) {
-  const bandIndex = braBandThresholds.filter((threshold) => bandCm >= threshold).length;
+function formatBraSize(bandIndex, cupIndex) {
   const bandEU = 60 + 5 * bandIndex;
   const bandUK = 28 + 2 * bandIndex;
+  const [cupEU, cupUK] = braCups[cupIndex];
+  return { euSize: `${bandEU}${cupEU}`, ukSize: `${bandUK}${cupUK}` };
+}
+
+function calculateBraSize(bandCm, bustCm) {
+  const bandIndex = braBandThresholds.filter((threshold) => bandCm >= threshold).length;
 
   const differenceInches = (bustCm - bandCm) / 2.54;
   const roughCup = Math.round(differenceInches);
   const [, correction] = braCupCorrections.find(([upper]) => roughCup <= upper);
   const cupIndex = Math.min(braCups.length - 1, Math.max(0, Math.round(differenceInches - correction)));
-  const [cupEU, cupUK] = braCups[cupIndex];
+  const sisterSize = bandIndex > 0 && cupIndex < braCups.length - 1
+    ? formatBraSize(bandIndex - 1, cupIndex + 1)
+    : null;
 
-  return { euSize: `${bandEU}${cupEU}`, ukSize: `${bandUK}${cupUK}` };
+  return { ...formatBraSize(bandIndex, cupIndex), sisterSize };
 }
 
 if (sizeCalculator) {
@@ -861,12 +868,11 @@ if (sizeCalculator) {
   const panel = sizeCalculator.querySelector("[data-size-panel]");
   const result = sizeCalculator.querySelector("[data-size-result]");
   const ukResult = sizeCalculator.querySelector("[data-size-uk-result]");
-  const bookingLink = sizeCalculator.querySelector("[data-size-booking-link]");
+  const sisterNote = sizeCalculator.querySelector("[data-size-sister-note]");
+  const sisterResult = sizeCalculator.querySelector("[data-size-sister-result]");
   const catalogLink = sizeCalculator.querySelector("[data-size-catalog-link]");
   const saveStatus = sizeCalculator.querySelector("[data-size-save-status]");
   let latestSave;
-
-  bookingLink.href = whatsappUrl;
 
   const setMeasurementError = (input, hint, message) => {
     input.setAttribute("aria-invalid", String(Boolean(message)));
@@ -911,6 +917,9 @@ if (sizeCalculator) {
 
     result.textContent = `Твой стартовый размер — ${calculated.euSize}`;
     ukResult.textContent = `В британской сетке — ${calculated.ukSize}`;
+    const sisterSize = calculated.sisterSize;
+    sisterNote.hidden = !sisterSize;
+    sisterResult.textContent = sisterSize ? `${sisterSize.euSize} (UK ${sisterSize.ukSize})` : "";
     catalogLink.href = `catalog.html?category=byustgaltery&size=${encodeURIComponent(calculated.euSize)}#catalog-list`;
 
     const save = fetch("https://admin.aquamuse.store/api/size-calculator-submissions", {
