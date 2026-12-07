@@ -824,63 +824,43 @@ if (form) {
 }
 
 const sizeCalculator = document.querySelector("[data-size-calculator]");
-const braBands = [
-  [60, 28], [65, 30], [70, 32], [75, 34], [80, 36],
-  [85, 38], [90, 40], [95, 42], [100, 44]
-];
+const braBandThresholds = [69, 74, 79, 84, 89, 94, 99, 104, 109, 114];
 const braCups = [
-  ["A", "A"], ["B", "B"], ["C", "C"], ["D", "D"], ["E", "DD"],
-  ["F", "E"], ["G", "F"], ["H", "FF"], ["I", "G"], ["J", "GG"],
-  ["K", "H"], ["L", "HH"], ["M", "J"], ["N", "JJ"], ["O", "K"]
+  ["AA", "AA"], ["A", "A"], ["B", "B"], ["C", "C"], ["D", "D"],
+  ["E", "DD"], ["F", "E"], ["G", "F"], ["H", "FF"], ["I", "G"],
+  ["J", "GG"], ["K", "H"], ["L", "HH"], ["M", "J"], ["N", "JJ"], ["O", "K"]
 ];
-const aquamuseCupUpperBounds = [14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34];
+const braCupCorrections = [
+  [3, 0.8], [4, 0.7], [5, 0.6], [7, 0.5], [9, 0.4], [11, 0.3], [Infinity, 0.2]
+];
 
 function parseBraMeasurement(value) {
   const text = value.trim();
   return /^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(text) ? Number(text.replace(",", ".")) : NaN;
 }
 
-function roundBraMeasurementInches(cm, step) {
-  const lower = step * Math.floor(cm / 2.54 / step);
-  // Compare the original measurement to the midpoint in cm so decimal ties round up.
-  const midpointCm = (2 * lower + step) * 127 / 100;
-  return cm < midpointCm ? lower : lower + step;
-}
+function calculateBraSize(bandCm, bustCm) {
+  const bandIndex = braBandThresholds.filter((threshold) => bandCm >= threshold).length;
+  const bandEU = 60 + 5 * bandIndex;
+  const bandUK = 28 + 2 * bandIndex;
 
-function calculateBraSize(bandCm, bustCm, method) {
-  let band;
-  let cupIndex;
+  const differenceInches = (bustCm - bandCm) / 2.54;
+  const roughCup = Math.round(differenceInches);
+  const [, correction] = braCupCorrections.find(([upper]) => roughCup <= upper);
+  const cupIndex = Math.min(braCups.length - 1, Math.max(0, Math.round(differenceInches - correction)));
+  const [cupEU, cupUK] = braCups[cupIndex];
 
-  if (method === "inches") {
-    const bandUK = roundBraMeasurementInches(bandCm, 2);
-    band = braBands.find(([, uk]) => uk === bandUK);
-    // Rounding commutes with subtraction of the whole-number UK band.
-    cupIndex = roundBraMeasurementInches(bustCm, 1) - bandUK - 1;
-  } else {
-    const correctionCm = bandCm < 77.5 ? 5 : bandCm < 88 ? 7 : 10;
-    const bandEU = 5 * Math.round((bandCm - correctionCm) / 5);
-    band = braBands.find(([eu]) => eu === bandEU);
-    if (bustCm < bandCm + 12) return null;
-    // Compare against the exact difference boundaries in the original units.
-    cupIndex = aquamuseCupUpperBounds.findIndex((limit) => bustCm < bandCm + limit);
-  }
-
-  const cup = braCups[cupIndex];
-  if (!band || !cup) return null;
-
-  return { euSize: `${band[0]}${cup[0]}`, ukSize: `${band[1]}${cup[1]}` };
+  return { euSize: `${bandEU}${cupEU}`, ukSize: `${bandUK}${cupUK}` };
 }
 
 if (sizeCalculator) {
   const band = sizeCalculator.elements.namedItem("band");
   const bust = sizeCalculator.elements.namedItem("bust");
-  const method = sizeCalculator.elements.namedItem("method");
   const bandError = sizeCalculator.querySelector("[data-size-band-error]");
   const bustError = sizeCalculator.querySelector("[data-size-bust-error]");
   const panel = sizeCalculator.querySelector("[data-size-panel]");
   const result = sizeCalculator.querySelector("[data-size-result]");
   const ukResult = sizeCalculator.querySelector("[data-size-uk-result]");
-  const note = sizeCalculator.querySelector("[data-size-note]");
   const bookingLink = sizeCalculator.querySelector("[data-size-booking-link]");
   const catalogLink = sizeCalculator.querySelector("[data-size-catalog-link]");
   const saveStatus = sizeCalculator.querySelector("[data-size-save-status]");
@@ -926,15 +906,8 @@ if (sizeCalculator) {
       return;
     }
 
-    const calculated = calculateBraSize(bandCm, bustCm, method.value);
-    ukResult.hidden = !calculated;
-    note.hidden = !calculated;
-    catalogLink.hidden = !calculated;
+    const calculated = calculateBraSize(bandCm, bustCm);
     panel.hidden = false;
-    if (!calculated) {
-      result.textContent = "Поможем подобрать размер по твоим меркам";
-      return;
-    }
 
     result.textContent = `Твой стартовый размер — ${calculated.euSize}`;
     ukResult.textContent = `В британской сетке — ${calculated.ukSize}`;
