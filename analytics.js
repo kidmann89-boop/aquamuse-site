@@ -32,8 +32,26 @@
     allow_ad_personalization_signals: false
   });
 
-  const tag = document.createElement("script");
-  tag.async = true;
-  tag.src = "https://www.googletagmanager.com/gtag/js?id=" + measurementId;
-  document.head.append(tag);
+  function loadAnalyticsTag(src) {
+    const tag = document.createElement("script");
+    tag.async = true;
+    tag.src = src;
+    document.head.append(tag);
+  }
+
+  loadAnalyticsTag("https://www.googletagmanager.com/gtag/js?id=" + measurementId);
+
+  const metricaId = 114941200;
+  window.ym = window.ym || function () {
+    (window.ym.a = window.ym.a || []).push(arguments);
+  };
+  window.ym.l = Date.now();
+  window.ym(metricaId, "init", {
+    defer: true,
+    clickmap: false,
+    trackLinks: false,
+    webvisor: false
+  });
+  window.ym(metricaId, "hit", pageLocation.href, { referer: pageReferrer });
+  loadAnalyticsTag("https://mc.yandex.ru/metrika/tag.js?id=" + metricaId);
 })();
