@@ -479,7 +479,8 @@ const getHomeFeaturedProducts = (payload) => {
       priceNumbers: [...existing.priceNumbers, ...priceNumbers],
       currentPriceNumbers: [...existing.currentPriceNumbers, ...currentPrices],
       discountPercent: Math.max(existing.discountPercent, discount),
-      isNewArrival: existing.isNewArrival || isNewArrival
+      isNewArrival: existing.isNewArrival || isNewArrival,
+      isComingSoon: existing.isComingSoon || parseMarkedValue(syncedJson.coming_soon)
     });
   });
 
@@ -582,7 +583,9 @@ const initHomeFeaturedCatalog = () => {
         price.textContent = product.price || "\u0426\u0435\u043d\u0430 \u0443\u0442\u043e\u0447\u043d\u044f\u0435\u0442\u0441\u044f";
 
         imageWrap.appendChild(image);
-        body.append(brand, title, price);
+        body.append(brand, title);
+        if (product.isComingSoon) body.append(makeComingSoonBadge());
+        body.append(price);
         card.append(imageWrap, body);
         grid.appendChild(card);
       });
@@ -592,6 +595,23 @@ const initHomeFeaturedCatalog = () => {
     .catch((error) => {
       console.warn("Home featured catalog unavailable", error);
     });
+};
+
+const comingSoonLabel = "Скоро в наличии";
+const makeComingSoonBadge = () => {
+  const badge = document.createElement("span");
+  badge.className = "catalog-coming-soon-badge";
+  badge.textContent = comingSoonLabel;
+  return badge;
+};
+
+const catalogHasComingSoon = (payload) => {
+  const jsonIndex = findCatalogColumnIndex(payload.table?.cols || [], ["_json", "json"], -1);
+  if (jsonIndex < 0) return false;
+  return (payload.table?.rows || []).some((row) => {
+    const item = parseCatalogJsonCell(row.c?.[jsonIndex]);
+    return parseMarkedValue(item.coming_soon);
+  });
 };
 
 const createAnnouncementItem = ({ href, label }) => {
@@ -624,7 +644,6 @@ const initDiscountAlert = () => {
   getCatalogSyncPayload()
     .then((catalogPayload) => {
       const discountCodes = getCatalogDiscountCodes(catalogPayload);
-      const newArrivalCodes = getCatalogNewArrivalCodes(catalogPayload);
       const discountCount = discountCodes.size;
       const newArrivalCount = getCatalogNewArrivalCount(catalogPayload);
       const items = [];
@@ -641,6 +660,10 @@ const initDiscountAlert = () => {
           href: "catalog.html?category=new#catalog-list",
           label: "Новое поступление"
         });
+      }
+
+      if (catalogHasComingSoon(catalogPayload)) {
+        items.push({ href: "catalog.html?category=soon#catalog-list", label: comingSoonLabel });
       }
 
       if (!items.length) {
@@ -1976,7 +1999,7 @@ if (productModal) {
     .toUpperCase()
     .replace(/\s+/g, "")
     .replace(/\//g, "");
-  let activeCatalogFilter = ["all", "byustgaltery", "trusy", "discounts", "new"].includes(requestedCatalogCategory)
+  let activeCatalogFilter = ["all", "byustgaltery", "trusy", "discounts", "new", "soon"].includes(requestedCatalogCategory)
     ? requestedCatalogCategory
     : "all";
   let activeCatalogSize = normalizeCatalogSearchSize(requestedCatalogSize);
@@ -2164,6 +2187,7 @@ if (productModal) {
       kitProductId: syncedProduct.kitProductIds?.[0] || "",
       discountPercent: syncedProduct.discountPercent || 0,
       isNewArrival: Boolean(syncedProduct.isNewArrival),
+      isComingSoon: Boolean(syncedProduct.isComingSoon),
       sizeText: syncedProduct.sizes?.length ? "" : "уточнить наличие",
       fit: "",
       note: "",
@@ -2223,10 +2247,11 @@ if (productModal) {
       const category = opener.dataset.productCategory || "byustgaltery";
       const matchesDiscount = activeCatalogFilter !== "discounts" || (product?.discountPercent || 0) > 0;
       const matchesNewArrival = activeCatalogFilter !== "new" || Boolean(product?.isNewArrival);
-      const matchesCategory = activeCatalogFilter === "all" || activeCatalogFilter === "discounts" || activeCatalogFilter === "new" || category === activeCatalogFilter;
+      const matchesComingSoon = activeCatalogFilter !== "soon" || Boolean(product?.isComingSoon);
+      const matchesCategory = ["all", "discounts", "new", "soon"].includes(activeCatalogFilter) || category === activeCatalogFilter;
       const matchesSize = productHasCatalogSize(product, activeCatalogSize);
       const matchesBrand = !activeCatalogBrand || productBrandKey(product) === activeCatalogBrand;
-      const isVisible = Boolean(product) && matchesCategory && matchesSize && matchesBrand && matchesDiscount && matchesNewArrival;
+      const isVisible = Boolean(product) && matchesCategory && matchesSize && matchesBrand && matchesDiscount && matchesNewArrival && matchesComingSoon;
       opener.hidden = !isVisible;
 
       if (isVisible) {
@@ -2234,7 +2259,7 @@ if (productModal) {
       }
     });
 
-    const categoryLabel = { byustgaltery: "Бюстгальтеры", trusy: "Трусы", discounts: "Со скидкой", new: "Новое поступление" }[activeCatalogFilter];
+    const categoryLabel = { byustgaltery: "Бюстгальтеры", trusy: "Трусы", discounts: "Со скидкой", new: "Новое поступление", soon: comingSoonLabel }[activeCatalogFilter];
     const brandLabel = activeCatalogBrand ? catalogBrands.get(activeCatalogBrand) || cleanCatalogBrand(requestedCatalogBrand) || activeCatalogBrand : "";
     const description = [brandLabel, categoryLabel, activeCatalogSize ? `Размер ${activeCatalogSize}` : ""].filter(Boolean);
     const mod10 = visibleCount % 10;
@@ -2736,6 +2761,14 @@ if (productModal) {
       return;
     }
 
+    if (product.isComingSoon && !product.sizes.length) {
+      productWhatsapp.textContent = "Уточнить поступление";
+      const message = `Здравствуйте! Когда ожидается поступление товара «${product.title}»?`;
+      productWhatsapp.href = "https://wa.me/996550333087?text=" + encodeURIComponent(message);
+      return;
+    }
+
+    productWhatsapp.textContent = "Заказать через WhatsApp";
     const sizeText = selectedSize ? ', \u0440\u0430\u0437\u043c\u0435\u0440 "' + selectedSize + '"' : "";
     const price = getProductOrderPriceText(product, selectedSize);
     const priceText = price ? ', \u043f\u043e \u0446\u0435\u043d\u0435 "' + price + '"' : "";
@@ -2824,12 +2857,12 @@ if (productModal) {
         return result;
       }
 
-      if (stockIndex >= 0 && parseStockCount(parseCellValue(cells[stockIndex])) <= 0) {
-        return result;
-      }
+      const syncedJson = jsonIndex >= 0 ? getSyncedJson(parseCellValue(cells[jsonIndex])) : {};
+      const isComingSoon = parseMarkedValue(syncedJson.coming_soon);
+      const isOutOfStock = stockIndex >= 0 && parseStockCount(parseCellValue(cells[stockIndex])) <= 0;
+      if (isOutOfStock && !isComingSoon) return result;
 
       const rawTitle = parseCellValue(cells[titleIndex]);
-      const syncedJson = jsonIndex >= 0 ? getSyncedJson(parseCellValue(cells[jsonIndex])) : {};
       const title = stripSizeFromProductTitle(syncedJson.name || syncedJson.title || rawTitle);
       const brand = brandIndex >= 0
         ? parseCellValue(cells[brandIndex])
@@ -2857,7 +2890,7 @@ if (productModal) {
           .map((item) => (typeof item === "string" ? parseSizeWithPrice(item).size : item?.size || item?.razmer || item?.["размер"]))
           .filter(Boolean)
         : [];
-      const sizes = sizesFromJson.length ? sizesFromJson : sizesFromCell;
+      const sizes = isOutOfStock ? [] : (sizesFromJson.length ? sizesFromJson : sizesFromCell);
       const price = parseCellValue(cells[priceIndex]);
       const discountPercent = Math.max(
         parseDiscountPercent(parseCellValue(cells[discountIndex])),
@@ -2877,7 +2910,7 @@ if (productModal) {
         ...parseSizePriceMap(syncedJson.variants),
         ...parseSizePriceMap(syncedJson.available_sizes)
       };
-      const rowSize = extractSizeFromText(rawTitle) || (sizes.length === 1 ? sizes[0] : "");
+      const rowSize = isOutOfStock ? "" : (extractSizeFromText(rawTitle) || (sizes.length === 1 ? sizes[0] : ""));
       const sizeDiscounts = {
         ...parseSizeDiscountMap(syncedJson.size_discounts),
         ...parseSizeDiscountMap(syncedJson.discounts_by_size),
@@ -2970,7 +3003,8 @@ if (productModal) {
         fit: existing.fit || syncedJson.fit || syncedJson.fit_description || syncedJson.fitDescription || syncedJson.posadka || syncedJson["посадка"] || "",
         note: existing.note || syncedJson.note || syncedJson.hint || syncedJson.podskazka || syncedJson["подсказка"] || "",
         discountPercent: Math.max(existing.discountPercent || 0, ...Object.values(nextSizeDiscounts), discountPercent),
-        isNewArrival: existing.isNewArrival || isNewArrival || Object.keys(nextNewArrivalSizes).length > 0
+        isNewArrival: existing.isNewArrival || isNewArrival || Object.keys(nextNewArrivalSizes).length > 0,
+        isComingSoon: existing.isComingSoon || isComingSoon
       };
 
       return result;
@@ -3028,6 +3062,7 @@ if (productModal) {
       product.kitProductId = product.kitProductIds[0] || "";
       product.discountPercent = syncedProduct.discountPercent || 0;
       product.isNewArrival = Boolean(syncedProduct.isNewArrival);
+      product.isComingSoon = Boolean(syncedProduct.isComingSoon);
       product.sizeText = product.sizes.length ? "" : "\u0443\u0442\u043e\u0447\u043d\u0438\u0442\u044c \u043d\u0430\u043b\u0438\u0447\u0438\u0435";
       product.whatsappText = buildProductMessage(product);
     });
@@ -3075,10 +3110,14 @@ if (productModal) {
       product.kitProductId = product.kitProductIds[0] || "";
       product.discountPercent = syncedProduct.discountPercent || 0;
       product.isNewArrival = Boolean(syncedProduct.isNewArrival);
+      product.isComingSoon = Boolean(syncedProduct.isComingSoon);
       product.sizeText = product.sizes.length ? "" : "уточнить наличие";
       product.whatsappText = buildProductMessage(product);
 
-      setText(opener.querySelector(".catalog-product-title"), product.title);
+      const cardTitle = opener.querySelector(".catalog-product-title");
+      setText(cardTitle, product.title);
+      opener.querySelector(".catalog-coming-soon-badge")?.remove();
+      if (product.isComingSoon) cardTitle?.after(makeComingSoonBadge());
       setText(opener.querySelector(".catalog-product-brand"), product.brand);
       opener.dataset.productCategory = inferCatalogCategory(product);
       const productMedia = opener.querySelector(".catalog-product-media");
@@ -3120,12 +3159,16 @@ if (productModal) {
 
     const hasDiscounts = Object.values(catalogProducts).some((product) => (product.discountPercent || 0) > 0);
     const hasNewArrivals = Object.values(catalogProducts).some((product) => product.isNewArrival);
+    const hasComingSoon = Object.values(catalogProducts).some((product) => product.isComingSoon);
     catalogFilterButtons.forEach((button) => {
       if ((button.dataset.catalogFilter || "") === "discounts") {
         button.hidden = !hasDiscounts;
       }
       if ((button.dataset.catalogFilter || "") === "new") {
         button.hidden = !hasNewArrivals;
+      }
+      if (button.dataset.catalogFilter === "soon") {
+        button.hidden = !hasComingSoon;
       }
     });
 
@@ -3204,7 +3247,8 @@ if (productModal) {
       return;
     }
 
-    renderSizeBadges(productSizes, product.sizes, product.sizeText || "уточнить", {
+    const fallback = product.isComingSoon ? comingSoonLabel : (product.sizeText || "уточнить");
+    renderSizeBadges(productSizes, product.sizes, fallback, {
       interactive: true,
       getDiscountPercent: (size) => getSizeDiscountPercent(product, size),
       isNewArrivalSize: (size) => getSizeNewArrival(product, size),
@@ -3281,6 +3325,7 @@ if (productModal) {
     setText(productColor, product.color);
     setText(productFit, product.fit);
     setText(productNote, product.note);
+    if (productCart) productCart.hidden = product.isComingSoon && !product.sizes.length;
     renderProductSizes(product);
     renderProductThumbs(product);
     updateProductWhatsapp(product);
@@ -3324,7 +3369,7 @@ if (productModal) {
   };
 
   const addCurrentProductToCart = () => {
-    if (!currentProduct) {
+    if (!currentProduct || (currentProduct.isComingSoon && !currentProduct.sizes.length)) {
       return;
     }
 
