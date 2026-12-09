@@ -5,6 +5,8 @@ const whatsappUrl = `https://wa.me/996550333087?text=${encodeURIComponent(whatsa
 const instagramUrl = "https://www.instagram.com/aquamuse.kg?igsh=Z3l3c3MxdXA5Ynk5";
 const CATALOG_SYNC_URL =
   "https://admin.aquamuse.store/api/catalog-sync";
+const ORDER_AVAILABILITY_URL = new URL("order-availability", CATALOG_SYNC_URL).href;
+const productUnavailableMessage = "Товар не доступен для заказа";
 const CART_STORAGE_KEY = "aquamuseCart";
 const HOME_CATALOG_MEDIA = {
   "AQ1": "assets/catalog-ambra-model.jpg",
@@ -693,6 +695,32 @@ const initDiscountAlert = () => {
 initDiscountAlert();
 initHomeFeaturedCatalog();
 
+const canOrderProducts = async (productCodes, isComingSoon = false) => {
+  if (isComingSoon) {
+    window.alert(productUnavailableMessage);
+    return false;
+  }
+
+  const codes = [...new Set(productCodes.filter(Boolean))];
+  if (!codes.length) return true;
+
+  try {
+    const response = await fetch(ORDER_AVAILABILITY_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ productCodes: codes })
+    });
+    if (!response.ok) throw new Error("Availability check failed");
+    const { canOrder } = await response.json();
+    if (canOrder === true) return true;
+    if (canOrder !== false) throw new Error("Invalid availability response");
+    window.alert(productUnavailableMessage);
+  } catch {
+    window.alert("Не удалось проверить доступность товара. Попробуй ещё раз.");
+  }
+  return false;
+};
+
 const initCartPage = () => {
   const page = document.querySelector("[data-cart-page]");
   const list = document.querySelector("[data-cart-list]");
@@ -761,16 +789,6 @@ const initCartPage = () => {
     }
     if (whatsappButton) {
       whatsappButton.hidden = items.length === 0;
-      if (items.length) {
-        const lines = items.map((item, index) => {
-          const sizeText = item.size ? `, \u0440\u0430\u0437\u043c\u0435\u0440 "${item.size}"` : "";
-          const priceText = item.price ? `, \u043f\u043e \u0446\u0435\u043d\u0435 "${item.price}"` : "";
-          const discountText = item.discountPercent ? `, \u0441\u043a\u0438\u0434\u043a\u0430 -${item.discountPercent}%` : "";
-          return `${index + 1}. "${item.title || "\u0422\u043e\u0432\u0430\u0440"}"${sizeText}${priceText}${discountText}`;
-        });
-        const text = `\u042f \u0431\u044b \u0445\u043e\u0442\u0435\u043b\u0430 \u0437\u0430\u043a\u0430\u0437\u0430\u0442\u044c:\n${lines.join("\n")}\n\n\u0418\u0442\u043e\u0433: ${cartSummary.text}`;
-        whatsappButton.href = `https://wa.me/996550333087?text=${encodeURIComponent(text)}`;
-      }
     }
 
     items.forEach((item, index) => {
@@ -819,6 +837,25 @@ const initCartPage = () => {
       list.appendChild(card);
     });
   };
+
+  whatsappButton?.addEventListener("click", async () => {
+    const items = readCartItems();
+    if (!items.length) return;
+
+    whatsappButton.disabled = true;
+    const canOrder = await canOrderProducts(items.map((item) => item.productCode));
+    whatsappButton.disabled = false;
+    if (!canOrder || JSON.stringify(items) !== JSON.stringify(readCartItems())) return;
+
+    const lines = items.map((item, index) => {
+      const sizeText = item.size ? `, \u0440\u0430\u0437\u043c\u0435\u0440 "${item.size}"` : "";
+      const priceText = item.price ? `, \u043f\u043e \u0446\u0435\u043d\u0435 "${item.price}"` : "";
+      const discountText = item.discountPercent ? `, \u0441\u043a\u0438\u0434\u043a\u0430 -${item.discountPercent}%` : "";
+      return `${index + 1}. "${item.title || "\u0422\u043e\u0432\u0430\u0440"}"${sizeText}${priceText}${discountText}`;
+    });
+    const text = `\u042f \u0431\u044b \u0445\u043e\u0442\u0435\u043b\u0430 \u0437\u0430\u043a\u0430\u0437\u0430\u0442\u044c:\n${lines.join("\n")}\n\n\u0418\u0442\u043e\u0433: ${getCartSummary(items).text}`;
+    window.location.href = `https://wa.me/996550333087?text=${encodeURIComponent(text)}`;
+  });
 
   clearButton?.addEventListener("click", () => {
     writeCartItems([]);
@@ -2756,25 +2793,13 @@ if (productModal) {
     return discountedPrice || effectivePriceRange || basePrice;
   };
 
-  const updateProductWhatsapp = (product, selectedSize = "") => {
-    if (!productWhatsapp) {
-      return;
-    }
-
-    if (product.isComingSoon && !product.sizes.length) {
-      productWhatsapp.textContent = "Уточнить поступление";
-      const message = `Здравствуйте! Когда ожидается поступление товара «${product.title}»?`;
-      productWhatsapp.href = "https://wa.me/996550333087?text=" + encodeURIComponent(message);
-      return;
-    }
-
-    productWhatsapp.textContent = "Заказать через WhatsApp";
+  const getProductWhatsappUrl = (product, selectedSize) => {
     const sizeText = selectedSize ? ', \u0440\u0430\u0437\u043c\u0435\u0440 "' + selectedSize + '"' : "";
     const price = getProductOrderPriceText(product, selectedSize);
     const priceText = price ? ', \u043f\u043e \u0446\u0435\u043d\u0435 "' + price + '"' : "";
     const text = '\u042f \u0431\u044b \u0445\u043e\u0442\u0435\u043b\u0430 \u0437\u0430\u043a\u0430\u0437\u0430\u0442\u044c "' + product.title + '"' + sizeText + priceText + '.';
 
-    productWhatsapp.href = 'https://wa.me/996550333087?text=' + encodeURIComponent(text);
+    return 'https://wa.me/996550333087?text=' + encodeURIComponent(text);
   };
 
   const renderSizeBadges = (container, sizes, fallbackText = "уточнить", options = {}) => {
@@ -3255,7 +3280,6 @@ if (productModal) {
       onSelect: (size) => {
         currentSelectedSize = size;
         setProductPriceForSize(product, size);
-        updateProductWhatsapp(product, size);
       }
     });
   };
@@ -3325,10 +3349,8 @@ if (productModal) {
     setText(productColor, product.color);
     setText(productFit, product.fit);
     setText(productNote, product.note);
-    if (productCart) productCart.hidden = product.isComingSoon && !product.sizes.length;
     renderProductSizes(product);
     renderProductThumbs(product);
-    updateProductWhatsapp(product);
   };
 
   const closeProductModal = () => {
@@ -3368,10 +3390,19 @@ if (productModal) {
     }
   };
 
-  const addCurrentProductToCart = () => {
-    if (!currentProduct || (currentProduct.isComingSoon && !currentProduct.sizes.length)) {
-      return;
+  const checkCurrentProduct = async (button, product) => {
+    const productCode = normalizeProductCode(product.productCode || product.sku || "");
+    button.disabled = true;
+    try {
+      return await canOrderProducts([productCode], product.isComingSoon)
+        && currentProduct === product && !productModal.hidden;
+    } finally {
+      button.disabled = false;
     }
+  };
+
+  const addCurrentProductToCart = async () => {
+    if (!currentProduct || !(await checkCurrentProduct(productCart, currentProduct))) return;
 
     const discountPercent = currentSelectedSize
       ? getSizeDiscountPercent(currentProduct, currentSelectedSize)
@@ -3413,6 +3444,10 @@ if (productModal) {
   productOpeners.forEach(bindCatalogProductOpener);
 
   productCart?.addEventListener("click", addCurrentProductToCart);
+  productWhatsapp?.addEventListener("click", async () => {
+    if (!currentProduct || !(await checkCurrentProduct(productWhatsapp, currentProduct))) return;
+    window.location.href = getProductWhatsappUrl(currentProduct, currentSelectedSize);
+  });
   document.addEventListener("aquamuse:open-product", (event) => {
     openProductByCode(event.detail?.productCode || "");
   });
