@@ -2718,8 +2718,23 @@ input, select, textarea {
   .catalog-heading { gap: 16px; margin-bottom: 24px; }
   .catalog-heading h2 { font-size: 34px; }
   .catalog-heading > p { font-size: 16px; }
-  .catalog-product-grid { grid-template-columns: 1fr; gap: 26px; }
+  .catalog-product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 12px; }
+  .catalog-product-card { padding: 0 0 8px; overflow-wrap: anywhere; }
   .catalog-product-media { aspect-ratio: 3 / 4.2; }
+  .catalog-product-brand { margin-top: 10px; font-size: 13px; }
+  .catalog-product-title { font-size: 15px; }
+  .catalog-product-price { margin-top: 6px; font-size: 16px; }
+  .catalog-product-sizes { gap: 4px; margin-top: 8px; }
+  .catalog-product-sizes span { min-width: 0; min-height: 28px; padding: 4px 6px; font-size: 12px; }
+  .catalog-product-card.has-discount .catalog-product-media::after,
+  .catalog-product-card.has-new-arrival .catalog-product-media::before {
+    top: 6px;
+    min-width: 0;
+    padding: 4px 6px;
+    font-size: 10px;
+  }
+  .catalog-product-card.has-discount .catalog-product-media::after { left: 6px; }
+  .catalog-product-card.has-new-arrival .catalog-product-media::before { right: 6px; }
   .selection-look-grid { grid-template-columns: 1fr; }
   .selection-look-card-wide,
   .selection-look-card { min-height: 430px; }
