@@ -803,7 +803,7 @@ const initCartPage = () => {
       titleLink.dataset.cartProductCode = item.productCode || "";
       titleLink.addEventListener("click", () => {
         document.dispatchEvent(new CustomEvent("aquamuse:open-product", {
-          detail: { productCode: item.productCode || "" }
+          detail: { productCode: item.productCode || "", opener: titleLink }
         }));
       });
       title.appendChild(titleLink);
@@ -2024,6 +2024,8 @@ if (productModal) {
   let lastFocusedElement = null;
   let currentProduct = null;
   let currentSelectedSize = "";
+  let productCloseWatcher = null;
+  let productBackPending = false;
   const catalogQuery = new URLSearchParams(window.location.search);
   const requestedCatalogCategory = catalogQuery.get("category") || "all";
   const requestedCatalogSize = catalogQuery.get("size") || "";
@@ -2114,7 +2116,7 @@ if (productModal) {
       else url.searchParams.delete(key);
     });
     url.hash = "catalog-list";
-    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    window.history.replaceState(window.history.state, "", url);
   };
 
   const syncCatalogFilterButtons = () => {
@@ -2438,7 +2440,7 @@ if (productModal) {
     return match ? match[0] : "";
   };
 
-  requestedProductCode = normalizeProductCode(catalogQuery.get("product") || "");
+  requestedProductCode = normalizeProductCode(window.history.state?.aquamuseProduct || catalogQuery.get("product"));
 
   const parseProductCodes = (value) => {
     if (Array.isArray(value)) {
@@ -3270,8 +3272,7 @@ if (productModal) {
 
       button.append(thumb, title);
       button.addEventListener("click", () => {
-        renderProduct(relatedProduct);
-        button.focus();
+        openProduct(relatedProduct);
       });
       productKitList.appendChild(button);
     });
@@ -3370,41 +3371,72 @@ if (productModal) {
     }
   };
 
-  const closeProductModal = () => {
+  const hideProductModal = () => {
+    if (productModal.hidden) return;
+
     productModal.hidden = true;
     document.body.classList.remove("modal-open");
-    if (lastFocusedElement) {
-      lastFocusedElement.focus();
+    productCloseWatcher?.destroy();
+    productCloseWatcher = null;
+    requestAnimationFrame(() => {
+      if (productModal.hidden) lastFocusedElement?.focus({ preventScroll: true });
+    });
+  };
+
+  const closeProductModal = () => {
+    if (productModal.hidden || productBackPending) return;
+
+    requestedProductCode = "";
+    if (window.history.state?.aquamuseProduct) {
+      productBackPending = true;
+      window.history.back();
+    } else {
+      hideProductModal();
     }
+  };
+
+  const showProductModal = (product, opener) => {
+    if (productModal.hidden) {
+      lastFocusedElement = opener;
+      if (typeof window.CloseWatcher === "function") {
+        productCloseWatcher = new window.CloseWatcher();
+        productCloseWatcher.addEventListener("close", closeProductModal);
+      }
+    }
+    renderProduct(product);
+    productModal.hidden = false;
+    document.body.classList.add("modal-open");
+    productClose?.focus();
+  };
+
+  const openProduct = (product, opener = document.activeElement) => {
+    if (!product || productBackPending) return;
+
+    requestedProductCode = "";
+    const productCode = normalizeProductCode(product.productCode || product.sku);
+    const state = { ...window.history.state, aquamuseProduct: productCode };
+    if (window.history.state?.aquamuseProduct) {
+      window.history.replaceState(state, "");
+    } else {
+      const productUrl = new URL(window.location.href);
+      if (productUrl.searchParams.has("product")) {
+        const catalogUrl = new URL(productUrl);
+        catalogUrl.searchParams.delete("product");
+        window.history.replaceState(window.history.state, "", catalogUrl);
+      }
+      window.history.pushState(state, "", productUrl);
+    }
+    showProductModal(product, opener);
   };
 
   const openProductModal = (event) => {
-    const productId = event.currentTarget.dataset.productOpen;
-    const product = catalogProducts[productId] || catalogProducts["ambra-black"];
-
-    renderProduct(product);
-    lastFocusedElement = event.currentTarget;
-    productModal.hidden = false;
-    document.body.classList.add("modal-open");
-    if (productClose) {
-      productClose.focus();
-    }
+    const opener = event.currentTarget;
+    openProduct(catalogProducts[opener.dataset.productOpen], opener);
   };
 
-  const openProductByCode = (productCode) => {
-    const product = findProductByCode(productCode);
-
-    if (!product) {
-      return;
-    }
-
-    renderProduct(product);
-    lastFocusedElement = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    productModal.hidden = false;
-    document.body.classList.add("modal-open");
-    if (productClose) {
-      productClose.focus();
-    }
+  const getProductOpener = (productCode) => {
+    return [...productOpeners].find((item) => item.dataset.productCode === productCode && !item.hidden)
+      || [...document.querySelectorAll("[data-cart-product-code]")].find((item) => item.dataset.cartProductCode === productCode);
   };
 
   const checkCurrentProduct = async (button, product) => {
@@ -3439,23 +3471,11 @@ if (productModal) {
     window.location.href = "korzina.html";
   };
 
-  const openRequestedCatalogProduct = (options = {}) => {
-    if (!requestedProductCode) {
-      return;
-    }
+  const openRequestedCatalogProduct = () => {
+    if (!requestedProductCode) return;
 
-    const opener = [...productOpeners].find((item) => {
-      return normalizeProductCode(item.dataset.productCode || "") === requestedProductCode && !item.hidden;
-    });
-
-    if (!opener) {
-      return;
-    }
-
-    if (!options.keepPending) {
-      requestedProductCode = "";
-    }
-    openProductModal({ currentTarget: opener });
+    const product = findProductByCode(requestedProductCode);
+    if (product) openProduct(product, getProductOpener(requestedProductCode));
   };
 
   productOpeners.forEach(bindCatalogProductOpener);
@@ -3475,10 +3495,20 @@ if (productModal) {
     window.location.href = getProductWhatsappUrl(currentProduct, currentSelectedSize);
   });
   document.addEventListener("aquamuse:open-product", (event) => {
-    openProductByCode(event.detail?.productCode || "");
+    openProduct(findProductByCode(event.detail?.productCode), event.detail?.opener);
   });
 
-  openRequestedCatalogProduct({ keepPending: true });
+  window.addEventListener("popstate", (event) => {
+    productBackPending = false;
+    requestedProductCode = normalizeProductCode(event.state?.aquamuseProduct);
+    if (requestedProductCode) {
+      openRequestedCatalogProduct();
+    } else {
+      hideProductModal();
+    }
+  });
+
+  openRequestedCatalogProduct();
   loadCatalogSync();
 
   productModal.addEventListener("click", (event) => {
@@ -3489,6 +3519,7 @@ if (productModal) {
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !productModal.hidden) {
+      event.preventDefault();
       closeProductModal();
     }
   });
