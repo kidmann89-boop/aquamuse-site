@@ -2262,7 +2262,8 @@ if (productModal) {
     return card;
   };
 
-  const sortCatalogByAq = () => {
+  let catalogDisplayRanks = new Map();
+  const sortCatalogCards = () => {
     if (!catalogGrid) return;
     const aqNumber = (card) => {
       const code = card.dataset.productCode || catalogProducts[card.dataset.productOpen]?.productCode || "";
@@ -2271,12 +2272,16 @@ if (productModal) {
     };
     [...productOpeners]
       .filter((card) => card.parentElement === catalogGrid)
-      .sort((left, right) => aqNumber(right) - aqNumber(left))
+      .sort((left, right) => {
+        const leftRank = catalogDisplayRanks.get(left.dataset.productCode) ?? Infinity;
+        const rightRank = catalogDisplayRanks.get(right.dataset.productCode) ?? Infinity;
+        return (leftRank - rightRank) || (aqNumber(right) - aqNumber(left));
+      })
       .forEach((card) => catalogGrid.insertBefore(card, catalogEmpty));
   };
 
   const applyCatalogFilter = () => {
-    sortCatalogByAq();
+    sortCatalogCards();
     let visibleCount = 0;
 
     productOpeners.forEach((opener) => {
@@ -3207,6 +3212,8 @@ if (productModal) {
       const catalogPayload = await getCatalogSyncPayload();
       const catalogSync = parseCatalogSyncPayload(catalogPayload);
       applyCatalogSync(catalogSync);
+      const order = Array.isArray(catalogPayload.catalogOrder) ? catalogPayload.catalogOrder : [];
+      catalogDisplayRanks = new Map(order.map((code, index) => [code, index]));
     } catch (error) {
       console.warn("Catalog sync unavailable", error);
     } finally {
