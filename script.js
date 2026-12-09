@@ -2003,6 +2003,9 @@ if (productModal) {
   const catalogSizeInput = document.querySelector("[data-catalog-size-input]");
   const catalogBrandSelect = document.querySelector("[data-catalog-brand]");
   const productClose = productModal.querySelector(".product-modal-close");
+  const productScroll = productModal.querySelector("[data-product-scroll]");
+  const productSwipeHint = productModal.querySelector("[data-product-swipe-hint]");
+  const productSwipeLabel = productModal.querySelector("[data-product-swipe-label]");
   const productGalleryMain = productModal.querySelector("[data-product-zoom]");
   const productMainImage = productModal.querySelector("[data-product-main-image]");
   const productThumbsContainer = productModal.querySelector("[data-product-thumbs]");
@@ -3358,6 +3361,13 @@ if (productModal) {
     setText(productNote, product.note);
     renderProductSizes(product);
     renderProductThumbs(product);
+    if (productScroll && productSwipeHint && productSwipeLabel) {
+      const swipeTopics = [product.isComingSoon ? "Подробности о товаре" : "WhatsApp и корзина"];
+      if (productKit && !productKit.hidden) swipeTopics.push("товары к комплекту");
+      productSwipeLabel.textContent = swipeTopics.join(" · ");
+      productScroll.scrollTop = 0;
+      productSwipeHint.hidden = false;
+    }
   };
 
   const closeProductModal = () => {
@@ -3449,6 +3459,15 @@ if (productModal) {
   };
 
   productOpeners.forEach(bindCatalogProductOpener);
+
+  productScroll?.addEventListener("scroll", () => {
+    productSwipeHint.hidden = productScroll.scrollTop >= 64;
+  }, { passive: true });
+  productSwipeHint?.addEventListener("click", () => {
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    productTitle.focus({ preventScroll: true });
+    productTitle.scrollIntoView({ block: "start", behavior: reduceMotion ? "instant" : "smooth" });
+  });
 
   productCart?.addEventListener("click", addCurrentProductToCart);
   productWhatsapp?.addEventListener("click", async () => {

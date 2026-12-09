@@ -1556,6 +1556,16 @@ body.modal-open {
   box-shadow: 0 28px 90px rgba(23, 18, 17, .28);
 }
 
+.product-modal-panel:has(> .product-modal-scroll) { overflow: hidden; }
+
+.product-modal-scroll {
+  position: relative;
+  max-height: inherit;
+  overflow: auto;
+}
+
+.product-swipe-hint { display: none; }
+
 .product-modal-close {
   position: absolute;
   top: 14px;
@@ -2753,6 +2763,51 @@ input, select, textarea {
     max-height: calc(100vh - 68px - env(safe-area-inset-top, 0px));
     max-height: calc(100dvh - 68px - env(safe-area-inset-top, 0px));
   }
+  .product-modal-scroll { overscroll-behavior-y: contain; }
+  .product-swipe-hint {
+    position: absolute;
+    z-index: 2;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: max-content;
+    max-width: calc(100% - 24px);
+    min-height: 44px;
+    padding: 7px 13px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #fffaf7;
+    box-shadow: 0 4px 16px rgba(39, 33, 31, .18);
+    color: var(--wine);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .product-swipe-hint strong,
+  .product-swipe-hint small { display: block; line-height: 1.25; }
+  .product-swipe-hint strong { font-size: 14px; }
+  .product-swipe-hint small { margin-top: 2px; color: var(--ink); font-size: 12px; }
+  .product-swipe-icon {
+    position: relative;
+    flex: 0 0 20px;
+    height: 24px;
+    border-radius: 999px;
+    background: rgba(110, 38, 54, .09);
+  }
+  .product-swipe-icon::before {
+    content: "";
+    position: absolute;
+    top: 9px;
+    left: 6px;
+    width: 8px;
+    height: 8px;
+    border-top: 2px solid currentColor;
+    border-left: 2px solid currentColor;
+    transform: rotate(45deg);
+  }
   .product-modal-grid { gap: 20px; padding: 14px; }
   .product-gallery-main img { aspect-ratio: 3 / 4.1; max-height: none; }
   .product-details h2 { font-size: 29px; }
@@ -2765,4 +2820,11 @@ input, select, textarea {
   .final-cta { margin-bottom: 58px; }
   .sticky-whatsapp { display: flex; }
   body { padding-bottom: 76px; }
+}
+
+@media (max-width: 720px) and (prefers-reduced-motion: no-preference) {
+  .product-swipe-icon::before { animation: product-swipe-up 1.35s ease-in-out 2; }
+  @keyframes product-swipe-up {
+    50% { translate: 0 -3px; }
+  }
 }
