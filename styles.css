@@ -861,6 +861,10 @@ h3 { margin-bottom: 10px; font-size: 20px; line-height: 1.2; }
   display: none;
 }
 
+.section.home-featured {
+  padding-block: clamp(24px, 4vw, 48px);
+}
+
 .home-featured-nav {
   display: flex;
   align-items: center;
@@ -943,6 +947,12 @@ h3 { margin-bottom: 10px; font-size: 20px; line-height: 1.2; }
 .home-featured-card:hover img,
 .home-featured-card:focus-visible img {
   transform: scale(1.025);
+}
+
+.home-featured-card-media.is-placeholder img {
+  padding: 18px;
+  object-fit: contain;
+  object-position: center;
 }
 
 .home-featured-card:focus-visible {

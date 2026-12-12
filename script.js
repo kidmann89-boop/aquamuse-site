@@ -413,6 +413,29 @@ const buildCatalogPriceRange = (prices) => {
   return `${formatCatalogSomPrice(uniquePrices[0])} - ${formatCatalogSomPrice(uniquePrices[uniquePrices.length - 1])}`;
 };
 
+const parseCatalogImages = (source) => {
+  if (!Array.isArray(source)) {
+    return [];
+  }
+
+  return source
+    .map((item) => {
+      if (typeof item === "string") {
+        return { src: item, alt: "" };
+      }
+
+      if (!item || typeof item !== "object") {
+        return null;
+      }
+
+      return {
+        src: item.src || item.url || "",
+        alt: item.alt || item.title || ""
+      };
+    })
+    .filter((image) => image?.src);
+};
+
 const getHomeFeaturedProducts = (payload) => {
   const rows = payload?.table?.rows || [];
   const columns = payload?.table?.cols || [];
@@ -445,20 +468,21 @@ const getHomeFeaturedProducts = (payload) => {
       return;
     }
 
+    const isComingSoon = parseMarkedValue(syncedJson.coming_soon);
     const stock = stockIndex >= 0
-      ? Number.parseFloat(String(getCatalogCellValue(cells[stockIndex])).replace(",", "."))
-      : Number.parseFloat(String(syncedJson.stock || 1).replace(",", "."));
+      ? getCatalogCellValue(cells[stockIndex])
+      : syncedJson.stock ?? 1;
+    const isOutOfStock = Number.parseFloat(String(stock).replace(",", ".")) <= 0;
+    if (isOutOfStock && !isComingSoon) return;
 
-    if (Number.isFinite(stock) && stock <= 0) {
-      return;
-    }
-
-    const discount = Math.max(
+    const discount = isOutOfStock ? 0 : Math.max(
       parseDiscountPercent(getCatalogCellValue(cells[discountIndex])),
       parseDiscountPercent(syncedJson.skidki || syncedJson.discount || syncedJson.sale)
     );
-    const isNewArrival = parseMarkedValue(getCatalogCellValue(cells[newArrivalIndex]))
-      || parseMarkedValue(syncedJson.novoe_postuplenie || syncedJson.new_arrival);
+    const isNewArrival = !isOutOfStock && (
+      parseMarkedValue(getCatalogCellValue(cells[newArrivalIndex]))
+      || parseMarkedValue(syncedJson.novoe_postuplenie || syncedJson.new_arrival)
+    );
     const priceText = syncedJson.price || getCatalogCellValue(cells[priceIndex]);
     const priceNumbers = getCatalogPriceNumbers(priceText);
     const currentPrices = discount
@@ -471,18 +495,20 @@ const getHomeFeaturedProducts = (payload) => {
       priceNumbers: [],
       currentPriceNumbers: [],
       discountPercent: 0,
-      isNewArrival: false
+      isNewArrival: false,
+      isComingSoon: false
     };
 
     products.set(productCode, {
       ...existing,
       brand: existing.brand || syncedJson.brend || getCatalogCellValue(cells[brandIndex]),
       title: existing.title || syncedJson.name || getCatalogCellValue(cells[titleIndex]) || productCode,
+      image: existing.image || parseCatalogImages(syncedJson.images || syncedJson.product_images || syncedJson.photos)[0],
       priceNumbers: [...existing.priceNumbers, ...priceNumbers],
       currentPriceNumbers: [...existing.currentPriceNumbers, ...currentPrices],
       discountPercent: Math.max(existing.discountPercent, discount),
       isNewArrival: existing.isNewArrival || isNewArrival,
-      isComingSoon: existing.isComingSoon || parseMarkedValue(syncedJson.coming_soon)
+      isComingSoon: existing.isComingSoon || isComingSoon
     });
   });
 
@@ -490,25 +516,16 @@ const getHomeFeaturedProducts = (payload) => {
     .map((product) => ({
       ...product,
       price: buildCatalogPriceRange(product.currentPriceNumbers) || buildCatalogPriceRange(product.priceNumbers)
-    }))
-    .filter((product) => product.discountPercent > 0 || product.isNewArrival);
+    }));
 };
 
-const loadCatalogMediaMap = async () => {
-  return new Map(Object.entries(HOME_CATALOG_MEDIA).map(([productCode, src]) => [
-    normalizeCatalogProductCode(productCode),
-    { src, alt: productCode }
-  ]));
-};
-
-const chooseHomeFeaturedProducts = (products) => {
-  const discounts = products.filter((product) => product.discountPercent > 0);
-  const arrivals = products.filter((product) => product.isNewArrival);
+const chooseHomeFeaturedProducts = (categories) => {
   const selected = [];
   const usedCodes = new Set();
 
-  for (let index = 0; selected.length < 5 && (index < discounts.length || index < arrivals.length); index += 1) {
-    [discounts[index], arrivals[index]].forEach((product) => {
+  for (let index = 0; selected.length < 5 && categories.some((group) => index < group.length); index += 1) {
+    categories.forEach((group) => {
+      const product = group[index];
       if (product && selected.length < 5 && !usedCodes.has(product.productCode)) {
         selected.push(product);
         usedCodes.add(product.productCode);
@@ -522,38 +539,32 @@ const chooseHomeFeaturedProducts = (products) => {
 const initHomeFeaturedCatalog = () => {
   const section = document.querySelector("[data-home-featured]");
   const grid = document.querySelector("[data-home-featured-grid]");
-  const discountLink = document.querySelector("[data-home-featured-discounts]");
-  const newLink = document.querySelector("[data-home-featured-new]");
 
   if (!section || !grid) {
     return;
   }
 
-  Promise.all([
-    getCatalogSyncPayload(),
-    loadCatalogMediaMap().catch(() => new Map())
-  ])
-    .then(([catalogPayload, mediaMap]) => {
+  getCatalogSyncPayload()
+    .then((catalogPayload) => {
       const products = getHomeFeaturedProducts(catalogPayload);
-      const hasDiscounts = products.some((product) => product.discountPercent > 0);
-      const hasNewArrivals = products.some((product) => product.isNewArrival);
-      const featuredProducts = chooseHomeFeaturedProducts(products);
+      const categories = {
+        discounts: products.filter((product) => product.discountPercent > 0),
+        new: products.filter((product) => product.isNewArrival),
+        soon: products.filter((product) => product.isComingSoon)
+      };
+      const featuredProducts = chooseHomeFeaturedProducts(Object.values(categories));
 
       if (!featuredProducts.length) {
         section.hidden = true;
         return;
       }
 
-      if (discountLink) {
-        discountLink.hidden = !hasDiscounts;
-      }
-      if (newLink) {
-        newLink.hidden = !hasNewArrivals;
-      }
+      section.querySelectorAll("[data-home-featured-category]").forEach((link) => {
+        link.hidden = !categories[link.dataset.homeFeaturedCategory]?.length;
+      });
 
       grid.textContent = "";
       featuredProducts.forEach((product) => {
-        const media = mediaMap.get(product.productCode) || {};
         const card = document.createElement("a");
         const imageWrap = document.createElement("span");
         const image = document.createElement("img");
@@ -563,7 +574,7 @@ const initHomeFeaturedCatalog = () => {
         const price = document.createElement("span");
 
         card.className = "home-featured-card";
-        const targetCategory = product.discountPercent > 0 ? "discounts" : "new";
+        const targetCategory = product.isComingSoon ? "soon" : product.discountPercent > 0 ? "discounts" : "new";
         card.href = `catalog.html?category=${targetCategory}&product=${encodeURIComponent(product.productCode)}#catalog-list`;
         imageWrap.className = "home-featured-card-media";
         body.className = "home-featured-card-body";
@@ -578,8 +589,19 @@ const initHomeFeaturedCatalog = () => {
           imageWrap.dataset.newArrivalLabel = "NEW";
         }
 
-        image.src = media.src || "assets/aquamuse-model-beige-set.jpg";
-        image.alt = media.alt || product.title;
+        const showPlaceholder = () => {
+          imageWrap.classList.add("is-placeholder");
+          image.src = "assets/logo-aquamuse.svg";
+          image.alt = "";
+        };
+        const imageSource = product.image?.src || HOME_CATALOG_MEDIA[product.productCode];
+        if (imageSource) {
+          image.addEventListener("error", showPlaceholder, { once: true });
+          image.src = imageSource;
+          image.alt = product.image?.alt || product.title;
+        } else {
+          showPlaceholder();
+        }
         brand.textContent = product.brand || "\u00a0";
         title.textContent = product.title;
         price.textContent = product.price || "\u0426\u0435\u043d\u0430 \u0443\u0442\u043e\u0447\u043d\u044f\u0435\u0442\u0441\u044f";
@@ -2737,29 +2759,6 @@ if (productModal) {
     }
 
     return result;
-  };
-
-  const parseCatalogImages = (source) => {
-    if (!Array.isArray(source)) {
-      return [];
-    }
-
-    return source
-      .map((item) => {
-        if (typeof item === "string") {
-          return { src: item, alt: "" };
-        }
-
-        if (!item || typeof item !== "object") {
-          return null;
-        }
-
-        return {
-          src: item.src || item.url || "",
-          alt: item.alt || item.title || ""
-        };
-      })
-      .filter((image) => image?.src);
   };
 
   const getSizeNewArrival = (product, size = "") => {
