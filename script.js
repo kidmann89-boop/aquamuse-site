@@ -431,30 +431,59 @@ const getHomeFeaturedProducts = (payload) => {
     }));
 };
 
-const chooseHomeFeaturedProducts = (categories) => {
-  const selected = [];
-  const usedCodes = new Set();
+const createHomeFeaturedCard = (product, category) => {
+  const card = document.createElement("a");
+  const imageWrap = document.createElement("span");
+  const image = document.createElement("img");
+  const body = document.createElement("span");
+  const brand = document.createElement("span");
+  const title = document.createElement("span");
+  const price = document.createElement("span");
 
-  for (let index = 0; selected.length < 5 && categories.some((group) => index < group.length); index += 1) {
-    categories.forEach((group) => {
-      const product = group[index];
-      if (product && selected.length < 5 && !usedCodes.has(product.productCode)) {
-        selected.push(product);
-        usedCodes.add(product.productCode);
-      }
-    });
+  card.className = "home-featured-card";
+  card.href = `catalog.html?category=${category}&product=${encodeURIComponent(product.productCode)}#catalog-list`;
+  imageWrap.className = "home-featured-card-media";
+  body.className = "home-featured-card-body";
+  brand.className = "home-featured-card-brand";
+  title.className = "home-featured-card-title";
+  price.className = "home-featured-card-price";
+  image.loading = "lazy";
+
+  if (product.discountPercent > 0) {
+    imageWrap.dataset.discountLabel = `-${product.discountPercent}%`;
+  }
+  if (product.isNewArrival) {
+    imageWrap.dataset.newArrivalLabel = "NEW";
   }
 
-  return selected;
+  const showPlaceholder = () => {
+    imageWrap.classList.add("is-placeholder");
+    image.src = "assets/logo-aquamuse.svg";
+    image.alt = "";
+  };
+  const imageSource = product.image?.src || HOME_CATALOG_MEDIA[product.productCode];
+  if (imageSource) {
+    image.addEventListener("error", showPlaceholder, { once: true });
+    image.src = imageSource;
+    image.alt = product.image?.alt || product.title;
+  } else {
+    showPlaceholder();
+  }
+  brand.textContent = product.brand || "\u00a0";
+  title.textContent = product.title;
+  price.textContent = product.price || "\u0426\u0435\u043d\u0430 \u0443\u0442\u043e\u0447\u043d\u044f\u0435\u0442\u0441\u044f";
+
+  imageWrap.appendChild(image);
+  body.append(brand, title);
+  if (product.isComingSoon) body.append(makeComingSoonBadge());
+  body.append(price);
+  card.append(imageWrap, body);
+  return card;
 };
 
 const initHomeFeaturedCatalog = () => {
-  const section = document.querySelector("[data-home-featured]");
-  const grid = document.querySelector("[data-home-featured-grid]");
-
-  if (!section || !grid) {
-    return;
-  }
+  const featured = document.querySelector("[data-home-featured]");
+  if (!featured) return;
 
   getCatalogSyncPayload()
     .then((catalogPayload) => {
@@ -464,69 +493,15 @@ const initHomeFeaturedCatalog = () => {
         new: products.filter((product) => product.isNewArrival),
         soon: products.filter((product) => product.isComingSoon)
       };
-      const featuredProducts = chooseHomeFeaturedProducts(Object.values(categories));
 
-      if (!featuredProducts.length) {
-        section.hidden = true;
-        return;
-      }
-
-      section.querySelectorAll("[data-home-featured-category]").forEach((link) => {
-        link.hidden = !categories[link.dataset.homeFeaturedCategory]?.length;
+      featured.querySelectorAll("[data-home-featured-category]").forEach((section) => {
+        const category = section.dataset.homeFeaturedCategory;
+        const featuredProducts = categories[category].slice(0, 5);
+        const grid = section.querySelector("[data-home-featured-grid]");
+        grid.replaceChildren(...featuredProducts.map((product) => createHomeFeaturedCard(product, category)));
+        section.hidden = featuredProducts.length === 0;
       });
-
-      grid.textContent = "";
-      featuredProducts.forEach((product) => {
-        const card = document.createElement("a");
-        const imageWrap = document.createElement("span");
-        const image = document.createElement("img");
-        const body = document.createElement("span");
-        const brand = document.createElement("span");
-        const title = document.createElement("span");
-        const price = document.createElement("span");
-
-        card.className = "home-featured-card";
-        const targetCategory = product.isComingSoon ? "soon" : product.discountPercent > 0 ? "discounts" : "new";
-        card.href = `catalog.html?category=${targetCategory}&product=${encodeURIComponent(product.productCode)}#catalog-list`;
-        imageWrap.className = "home-featured-card-media";
-        body.className = "home-featured-card-body";
-        brand.className = "home-featured-card-brand";
-        title.className = "home-featured-card-title";
-        price.className = "home-featured-card-price";
-
-        if (product.discountPercent > 0) {
-          imageWrap.dataset.discountLabel = `-${product.discountPercent}%`;
-        }
-        if (product.isNewArrival) {
-          imageWrap.dataset.newArrivalLabel = "NEW";
-        }
-
-        const showPlaceholder = () => {
-          imageWrap.classList.add("is-placeholder");
-          image.src = "assets/logo-aquamuse.svg";
-          image.alt = "";
-        };
-        const imageSource = product.image?.src || HOME_CATALOG_MEDIA[product.productCode];
-        if (imageSource) {
-          image.addEventListener("error", showPlaceholder, { once: true });
-          image.src = imageSource;
-          image.alt = product.image?.alt || product.title;
-        } else {
-          showPlaceholder();
-        }
-        brand.textContent = product.brand || "\u00a0";
-        title.textContent = product.title;
-        price.textContent = product.price || "\u0426\u0435\u043d\u0430 \u0443\u0442\u043e\u0447\u043d\u044f\u0435\u0442\u0441\u044f";
-
-        imageWrap.appendChild(image);
-        body.append(brand, title);
-        if (product.isComingSoon) body.append(makeComingSoonBadge());
-        body.append(price);
-        card.append(imageWrap, body);
-        grid.appendChild(card);
-      });
-
-      section.hidden = false;
+      featured.hidden = !Object.values(categories).some((products) => products.length > 0);
     })
     .catch((error) => {
       console.warn("Home featured catalog unavailable", error);
