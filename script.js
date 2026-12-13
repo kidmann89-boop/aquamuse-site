@@ -287,98 +287,13 @@ const parseMarkedValue = (value) => {
   return text !== "" && !["0", "false", "no", "net", "\u043d\u0435\u0442"].includes(text);
 };
 
-const getCatalogNewArrivalMap = (payload) => {
-  const rows = payload?.table?.rows || [];
-  const columns = payload?.table?.cols || [];
-  const productCodeIndex = findCatalogColumnIndex(columns, ["product_id"], 0);
-  const stockIndex = findCatalogColumnIndex(columns, ["остаток", "ostatok", "stock", "qty", "quantity"], -1);
-  const newArrivalIndex = findCatalogColumnIndex(columns, [
-    "novoe_postuplenie",
-    "new_arrival",
-    "new",
-    "новое_поступление",
-    "новинка"
-  ], -1);
-  const jsonIndex = findCatalogColumnIndex(columns, ["_json", "json"], -1);
-  const arrivals = new Map();
+const isCatalogNewArrival = (value, item, isOutOfStock) => {
+  if (item.product_new_arrival !== undefined) return parseMarkedValue(item.product_new_arrival);
+  if (isOutOfStock) return false;
 
-  if (newArrivalIndex < 0 && jsonIndex < 0) {
-    return arrivals;
-  }
-
-  rows.forEach((row) => {
-    const cells = row.c || [];
-    const productCode = normalizeCatalogProductCode(getCatalogCellValue(cells[productCodeIndex]));
-
-    if (!productCode || (stockIndex >= 0 && Number.parseFloat(String(getCatalogCellValue(cells[stockIndex])).replace(",", ".")) <= 0)) {
-      return;
-    }
-
-    let jsonMarked = false;
-
-    if (jsonIndex >= 0) {
-      try {
-        const syncedJson = JSON.parse(getCatalogCellValue(cells[jsonIndex]) || "{}");
-        jsonMarked = parseMarkedValue(
-          syncedJson.novoe_postuplenie
-          || syncedJson.new_arrival
-          || syncedJson["новое_поступление"]
-        );
-      } catch (error) {
-        jsonMarked = false;
-      }
-    }
-
-    if (parseMarkedValue(getCatalogCellValue(cells[newArrivalIndex])) || jsonMarked) {
-      arrivals.set(productCode, true);
-    }
-  });
-
-  return arrivals;
-};
-
-const getCatalogNewArrivalCodes = (payload) => {
-  return new Set(getCatalogNewArrivalMap(payload).keys());
-};
-
-const getCatalogNewArrivalCount = (payload) => {
-  const rows = payload?.table?.rows || [];
-  const columns = payload?.table?.cols || [];
-  const stockIndex = findCatalogColumnIndex(columns, ["остаток", "ostatok", "stock", "qty", "quantity"], -1);
-  const newArrivalIndex = findCatalogColumnIndex(columns, [
-    "novoe_postuplenie",
-    "new_arrival",
-    "new",
-    "новое_поступление",
-    "новинка"
-  ], -1);
-  const jsonIndex = findCatalogColumnIndex(columns, ["_json", "json"], -1);
-  let count = 0;
-
-  rows.forEach((row) => {
-    const cells = row.c || [];
-
-    if (stockIndex >= 0 && Number.parseFloat(String(getCatalogCellValue(cells[stockIndex])).replace(",", ".")) <= 0) {
-      return;
-    }
-
-    let jsonMarked = false;
-
-    if (jsonIndex >= 0) {
-      try {
-        const syncedJson = JSON.parse(getCatalogCellValue(cells[jsonIndex]) || "{}");
-        jsonMarked = parseMarkedValue(syncedJson.novoe_postuplenie || syncedJson.new_arrival || syncedJson["новое_поступление"]);
-      } catch (error) {
-        jsonMarked = false;
-      }
-    }
-
-    if (parseMarkedValue(getCatalogCellValue(cells[newArrivalIndex])) || jsonMarked) {
-      count += 1;
-    }
-  });
-
-  return count;
+  return parseMarkedValue(value)
+    || parseMarkedValue(item.has_new_arrival || item.novoe_postuplenie || item.new_arrival || item["новое_поступление"])
+    || Object.values(item.new_arrival_sizes || item.newArrivalSizes || {}).some(parseMarkedValue);
 };
 
 const parseCatalogJsonCell = (cell) => {
@@ -479,10 +394,7 @@ const getHomeFeaturedProducts = (payload) => {
       parseDiscountPercent(getCatalogCellValue(cells[discountIndex])),
       parseDiscountPercent(syncedJson.skidki || syncedJson.discount || syncedJson.sale)
     );
-    const isNewArrival = !isOutOfStock && (
-      parseMarkedValue(getCatalogCellValue(cells[newArrivalIndex]))
-      || parseMarkedValue(syncedJson.novoe_postuplenie || syncedJson.new_arrival)
-    );
+    const isNewArrival = isCatalogNewArrival(getCatalogCellValue(cells[newArrivalIndex]), syncedJson, isOutOfStock);
     const priceText = syncedJson.price || getCatalogCellValue(cells[priceIndex]);
     const priceNumbers = getCatalogPriceNumbers(priceText);
     const currentPrices = discount
@@ -669,7 +581,7 @@ const initDiscountAlert = () => {
     .then((catalogPayload) => {
       const discountCodes = getCatalogDiscountCodes(catalogPayload);
       const discountCount = discountCodes.size;
-      const newArrivalCount = getCatalogNewArrivalCount(catalogPayload);
+      const hasNewArrivals = getHomeFeaturedProducts(catalogPayload).some((product) => product.isNewArrival);
       const items = [];
 
       if (discountCount) {
@@ -679,7 +591,7 @@ const initDiscountAlert = () => {
         });
       }
 
-      if (newArrivalCount) {
+      if (hasNewArrivals) {
         items.push({
           href: "catalog.html?category=new#catalog-list",
           label: "Новое поступление"
@@ -2035,6 +1947,7 @@ if (productModal) {
   const productTitle = productModal.querySelector("[data-product-title]");
   const productBrand = productModal.querySelector("[data-product-brand]");
   const productKit = productModal.querySelector("[data-product-kit]");
+  const productNewBadge = productModal.querySelector("[data-product-new-arrival]");
   const productKitList = productModal.querySelector("[data-product-kit-list]");
   const productPrice = productModal.querySelector("[data-product-price]");
   const productColor = productModal.querySelector("[data-product-color]");
@@ -2246,7 +2159,6 @@ if (productModal) {
       sizes: syncedProduct.sizes || [],
       sizePrices: syncedProduct.sizePrices || {},
       sizeDiscounts: syncedProduct.sizeDiscounts || {},
-      newArrivalSizes: syncedProduct.newArrivalSizes || {},
       kitProductIds: syncedProduct.kitProductIds || [],
       kitProductId: syncedProduct.kitProductIds?.[0] || "",
       discountPercent: syncedProduct.discountPercent || 0,
@@ -2722,50 +2634,6 @@ if (productModal) {
     return result;
   };
 
-  const addSizeMark = (map, size, marked = true) => {
-    const key = normalizeSizeKey(size);
-
-    if (key && parseMarkedValue(marked)) {
-      map[key] = true;
-    }
-  };
-
-  const parseSizeMarkMap = (source) => {
-    const result = {};
-
-    if (!source) {
-      return result;
-    }
-
-    if (Array.isArray(source)) {
-      source.forEach((item) => {
-        if (typeof item === "string") {
-          addSizeMark(result, item, true);
-          return;
-        }
-
-        if (item && typeof item === "object") {
-          addSizeMark(result, item.size || item.razmer || item["размер"], item.new_arrival || item.novoe_postuplenie || item.marked || true);
-        }
-      });
-
-      return result;
-    }
-
-    if (typeof source === "object") {
-      Object.entries(source).forEach(([size, marked]) => {
-        addSizeMark(result, size, marked);
-      });
-    }
-
-    return result;
-  };
-
-  const getSizeNewArrival = (product, size = "") => {
-    const sizeKey = normalizeSizeKey(size);
-    return Boolean(sizeKey && product?.newArrivalSizes?.[sizeKey]);
-  };
-
   const getSyncedJson = (value) => {
     if (!value) {
       return {};
@@ -2828,19 +2696,12 @@ if (productModal) {
     sizes.forEach((size) => {
       const badge = document.createElement(options.interactive ? "button" : "span");
       const discountPercent = options.getDiscountPercent?.(size) || 0;
-      const isNewArrivalSize = Boolean(options.isNewArrivalSize?.(size));
       badge.textContent = size;
 
       if (discountPercent > 0) {
         badge.classList.add("is-discount-size");
         badge.dataset.discountLabel = `-${discountPercent}%`;
         badge.setAttribute("aria-label", `${size}, скидка ${discountPercent}%`);
-      }
-
-      if (isNewArrivalSize) {
-        badge.classList.add("is-new-arrival-size");
-        badge.dataset.newArrivalLabel = "new";
-        badge.setAttribute("aria-label", `${size}, новое поступление${discountPercent > 0 ? `, скидка ${discountPercent}%` : ""}`);
       }
 
       if (options.interactive) {
@@ -2930,12 +2791,7 @@ if (productModal) {
         parseDiscountPercent(parseCellValue(cells[discountIndex])),
         parseDiscountPercent(syncedJson.skidki || syncedJson["скидки"] || syncedJson.discount || syncedJson.sale)
       );
-      const isNewArrival = parseMarkedValue(parseCellValue(cells[newArrivalIndex]))
-        || parseMarkedValue(
-          syncedJson.novoe_postuplenie
-          || syncedJson.new_arrival
-          || syncedJson["новое_поступление"]
-        );
+      const isNewArrival = isCatalogNewArrival(parseCellValue(cells[newArrivalIndex]), syncedJson, isOutOfStock);
       const sizePrices = {
         ...parseSizePriceMap(syncedJson.size_prices),
         ...parseSizePriceMap(syncedJson.prices_by_size),
@@ -2951,10 +2807,6 @@ if (productModal) {
         ...parseSizeDiscountMap(syncedJson.discount_by_size),
         ...parseSizeDiscountMap(syncedJson.sizeDiscounts)
       };
-      const newArrivalSizes = {
-        ...parseSizeMarkMap(syncedJson.new_arrival_sizes),
-        ...parseSizeMarkMap(syncedJson.newArrivalSizes)
-      };
       const images = parseCatalogImages(syncedJson.images || syncedJson.product_images || syncedJson.photos);
 
       if (rowSize && price) {
@@ -2963,10 +2815,6 @@ if (productModal) {
 
       if (rowSize && discountPercent > 0) {
         addSizeDiscount(sizeDiscounts, rowSize, discountPercent);
-      }
-
-      if (rowSize && isNewArrival) {
-        addSizeMark(newArrivalSizes, rowSize, true);
       }
 
       columns.forEach((column, columnIndex) => {
@@ -2999,7 +2847,6 @@ if (productModal) {
         price: "",
         sizePrices: {},
         sizeDiscounts: {},
-        newArrivalSizes: {},
         kitProductIds: [],
         color: "",
         fit: "",
@@ -3009,7 +2856,6 @@ if (productModal) {
       };
       const nextSizePrices = { ...existing.sizePrices, ...sizePrices };
       const nextSizeDiscounts = { ...existing.sizeDiscounts, ...sizeDiscounts };
-      const nextNewArrivalSizes = { ...existing.newArrivalSizes, ...newArrivalSizes };
       const nextSizes = [...existing.sizes];
 
       sizes.forEach((size) => {
@@ -3030,14 +2876,13 @@ if (productModal) {
         price: buildPriceRange(Object.values(nextSizePrices)) || existing.price || price,
         sizePrices: nextSizePrices,
         sizeDiscounts: nextSizeDiscounts,
-        newArrivalSizes: nextNewArrivalSizes,
         images: existing.images?.length ? existing.images : images,
         kitProductIds: existing.kitProductIds?.length ? existing.kitProductIds : kitProductIds,
         color: existing.color || syncedJson.color || syncedJson.cvet || syncedJson["цвет"] || "",
         fit: existing.fit || syncedJson.fit || syncedJson.fit_description || syncedJson.fitDescription || syncedJson.posadka || syncedJson["посадка"] || "",
         note: existing.note || syncedJson.note || syncedJson.hint || syncedJson.podskazka || syncedJson["подсказка"] || "",
         discountPercent: Math.max(existing.discountPercent || 0, ...Object.values(nextSizeDiscounts), discountPercent),
-        isNewArrival: existing.isNewArrival || isNewArrival || Object.keys(nextNewArrivalSizes).length > 0,
+        isNewArrival: existing.isNewArrival || isNewArrival,
         isComingSoon: existing.isComingSoon || isComingSoon
       };
 
@@ -3088,7 +2933,6 @@ if (productModal) {
       product.sizes = syncedProduct.sizes;
       product.sizePrices = syncedProduct.sizePrices || {};
       product.sizeDiscounts = syncedProduct.sizeDiscounts || {};
-      product.newArrivalSizes = syncedProduct.newArrivalSizes || {};
       if (syncedProduct.images?.length) {
         product.images = syncedProduct.images;
       }
@@ -3136,7 +2980,6 @@ if (productModal) {
       product.sizes = syncedProduct.sizes;
       product.sizePrices = syncedProduct.sizePrices || {};
       product.sizeDiscounts = syncedProduct.sizeDiscounts || {};
-      product.newArrivalSizes = syncedProduct.newArrivalSizes || {};
       if (syncedProduct.images?.length) {
         product.images = syncedProduct.images;
       }
@@ -3186,8 +3029,7 @@ if (productModal) {
       }
       renderProductPrice(opener.querySelector(".catalog-product-price"), product);
       renderSizeBadges(opener.querySelector(".catalog-product-sizes"), product.sizes, product.sizeText, {
-        getDiscountPercent: (size) => getSizeDiscountPercent(product, size),
-        isNewArrivalSize: (size) => getSizeNewArrival(product, size)
+        getDiscountPercent: (size) => getSizeDiscountPercent(product, size)
       });
     });
 
@@ -3286,7 +3128,6 @@ if (productModal) {
     renderSizeBadges(productSizes, product.sizes, fallback, {
       interactive: true,
       getDiscountPercent: (size) => getSizeDiscountPercent(product, size),
-      isNewArrivalSize: (size) => getSizeNewArrival(product, size),
       onSelect: (size) => {
         currentSelectedSize = size;
         setProductPriceForSize(product, size);
@@ -3354,6 +3195,7 @@ if (productModal) {
     setText(productSku, product.sku);
     setText(productTitle, product.title);
     setText(productBrand, product.brand);
+    if (productNewBadge) productNewBadge.hidden = !product.isNewArrival;
     renderProductKit(product);
     renderProductPrice(productPrice, product);
     setText(productColor, product.color);

@@ -1458,33 +1458,6 @@ h3 { margin-bottom: 10px; font-size: 20px; line-height: 1.2; }
   box-shadow: 0 4px 10px rgba(122, 31, 57, .18);
 }
 
-.catalog-product-sizes .is-new-arrival-size,
-.product-specs dd .is-new-arrival-size {
-  border-color: var(--gold);
-  background: #fffaf0;
-  color: var(--ink);
-  font-weight: 800;
-}
-
-.catalog-product-sizes .is-new-arrival-size::before,
-.product-specs dd .is-new-arrival-size::before {
-  content: attr(data-new-arrival-label);
-  position: absolute;
-  top: -10px;
-  left: -9px;
-  min-width: 27px;
-  padding: 2px 5px;
-  border-radius: 999px;
-  background: var(--gold);
-  color: #fff;
-  font-size: 10px;
-  line-height: 1.1;
-  font-weight: 800;
-  letter-spacing: 0;
-  text-transform: uppercase;
-  box-shadow: 0 4px 10px rgba(185, 147, 90, .2);
-}
-
 .product-specs dd button {
   cursor: pointer;
   font: inherit;
@@ -1503,13 +1476,6 @@ h3 { margin-bottom: 10px; font-size: 20px; line-height: 1.2; }
 .product-specs dd button.is-discount-size.is-active::after {
   background: #fff;
   color: var(--wine);
-}
-
-.product-specs dd button.is-new-arrival-size:hover::before,
-.product-specs dd button.is-new-arrival-size:focus-visible::before,
-.product-specs dd button.is-new-arrival-size.is-active::before {
-  background: #fff;
-  color: var(--gold);
 }
 
 .catalog-help {
@@ -1707,6 +1673,17 @@ body.modal-open {
 .product-meta strong {
   color: var(--ink);
   font-weight: 500;
+}
+
+.product-new-badge {
+  align-self: start;
+  justify-self: start;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 800;
 }
 
 .product-kit {
