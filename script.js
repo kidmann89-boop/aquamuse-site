@@ -534,6 +534,7 @@ const initHomeFeaturedCatalog = () => {
 };
 
 const comingSoonLabel = "Скоро в наличии";
+const nursingProductCodes = new Set(["AQ120", "AQ121", "AQ122"]);
 const makeComingSoonBadge = () => {
   const badge = document.createElement("span");
   badge.className = "catalog-coming-soon-badge";
@@ -2995,6 +2996,13 @@ if (productModal) {
       setText(cardTitle, product.title);
       opener.querySelector(".catalog-coming-soon-badge")?.remove();
       if (product.isComingSoon) cardTitle?.after(makeComingSoonBadge());
+      opener.querySelector(".catalog-nursing-badge")?.remove();
+      if (cardTitle && nursingProductCodes.has(productCode)) {
+        const badge = document.createElement("span");
+        badge.className = "catalog-nursing-badge";
+        badge.textContent = "Для кормящих";
+        cardTitle.after(badge);
+      }
       setText(opener.querySelector(".catalog-product-brand"), product.brand);
       opener.dataset.productCategory = inferCatalogCategory(product);
       const productMedia = opener.querySelector(".catalog-product-media");

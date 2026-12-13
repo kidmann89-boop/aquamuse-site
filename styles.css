@@ -1275,17 +1275,26 @@ h3 { margin-bottom: 10px; font-size: 20px; line-height: 1.2; }
   letter-spacing: .02em;
 }
 
-.catalog-coming-soon-badge {
+.catalog-coming-soon-badge,
+.catalog-nursing-badge {
   display: inline-block;
   justify-self: start;
   margin: 3px 0;
   padding: 4px 9px;
   border-radius: 999px;
-  background: #31574d;
-  color: #fff;
   font-size: 12px;
   font-weight: 700;
   line-height: 1.3;
+}
+
+.catalog-coming-soon-badge {
+  background: #31574d;
+  color: #fff;
+}
+
+.catalog-nursing-badge {
+  background: #f2e1e5;
+  color: var(--wine);
 }
 
 .catalog-product-photo {
