@@ -764,6 +764,7 @@ const initCartPage = () => {
       return `${index + 1}. "${item.title || "\u0422\u043e\u0432\u0430\u0440"}"${sizeText}${priceText}${discountText}`;
     });
     const text = `\u042f \u0431\u044b \u0445\u043e\u0442\u0435\u043b\u0430 \u0437\u0430\u043a\u0430\u0437\u0430\u0442\u044c:\n${lines.join("\n")}\n\n\u0418\u0442\u043e\u0433: ${getCartSummary(items).text}`;
+    window.aquamuseAnalytics?.goal("whatsapp_click", { placement: "cart" });
     window.location.href = `https://wa.me/996550333087?text=${encodeURIComponent(text)}`;
   });
 
@@ -789,6 +790,7 @@ if (form) {
     const request = data.get("request") || "подбор белья";
     const message = data.get("message") || "без комментария";
     const text = `Здравствуйте! Меня зовут ${name}. Хочу записаться на подбор в Aquamuse.\nТелефон: ${phone}\nЗапрос: ${request}\nКомментарий: ${message}`;
+    window.aquamuseAnalytics?.goal("whatsapp_click", { placement: "booking_form" });
     window.location.href = `https://wa.me/996550333087?text=${encodeURIComponent(text)}`;
   });
 }
@@ -891,6 +893,7 @@ if (sizeCalculator) {
     sisterNote.hidden = !sisterSize;
     sisterResult.textContent = sisterSize ? `${sisterSize.euSize} (UK ${sisterSize.ukSize})` : "";
     catalogLink.href = `catalog.html?category=byustgaltery&size=${encodeURIComponent(calculated.euSize)}#catalog-list`;
+    window.aquamuseAnalytics?.goal("size_calc_complete");
 
     const save = fetch("https://admin.aquamuse.store/api/size-calculator-submissions", {
       method: "POST",
@@ -3220,6 +3223,7 @@ if (productModal) {
   };
 
   const showProductModal = (product, opener) => {
+    const isNewView = productModal.hidden || currentProduct !== product;
     if (productModal.hidden) {
       lastFocusedElement = opener;
       if (typeof window.CloseWatcher === "function") {
@@ -3231,6 +3235,10 @@ if (productModal) {
     productModal.hidden = false;
     document.body.classList.add("modal-open");
     productClose?.focus();
+    if (isNewView) {
+      const productCode = normalizeProductCode(product.productCode || product.sku);
+      if (productCode) window.aquamuseAnalytics?.goal("catalog_item_open", { product_code: productCode });
+    }
   };
 
   const openProduct = (product, opener = document.activeElement) => {
@@ -3292,6 +3300,7 @@ if (productModal) {
     items.push(item);
     writeCartItems(items);
     updateCartIndicators();
+    window.aquamuseAnalytics?.addToCart(item);
     window.location.href = "korzina.html";
   };
 
@@ -3316,6 +3325,7 @@ if (productModal) {
   productCart?.addEventListener("click", addCurrentProductToCart);
   productWhatsapp?.addEventListener("click", async () => {
     if (!currentProduct || !(await checkCurrentProduct(productWhatsapp, currentProduct))) return;
+    window.aquamuseAnalytics?.goal("whatsapp_click", { placement: "product" });
     window.location.href = getProductWhatsappUrl(currentProduct, currentSelectedSize);
   });
   document.addEventListener("aquamuse:open-product", (event) => {

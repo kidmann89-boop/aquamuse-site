@@ -42,16 +42,55 @@
   loadAnalyticsTag("https://www.googletagmanager.com/gtag/js?id=" + measurementId);
 
   const metricaId = 114941200;
+  const ecommerce = window.aquamuseMetricaData = [];
   window.ym = window.ym || function () {
     (window.ym.a = window.ym.a || []).push(arguments);
   };
   window.ym.l = Date.now();
   window.ym(metricaId, "init", {
     defer: true,
+    accurateTrackBounce: true,
     clickmap: false,
     trackLinks: false,
-    webvisor: false
+    webvisor: false,
+    ecommerce: "aquamuseMetricaData"
   });
   window.ym(metricaId, "hit", pageLocation.href, { referer: pageReferrer });
   loadAnalyticsTag("https://mc.yandex.ru/metrika/tag.js?id=" + metricaId);
+
+  const goal = (name, params) => window.ym(metricaId, "reachGoal", name, params);
+  window.aquamuseAnalytics = {
+    goal,
+    addToCart(item) {
+      ecommerce.push({
+        ecommerce: {
+          currencyCode: "KGS",
+          add: { products: [{ id: item.productCode, name: item.title, quantity: 1 }] }
+        }
+      });
+    }
+  };
+
+  const trackContact = (event) => {
+    if (event.defaultPrevented) return;
+    const link = event.target.closest?.("a[href]");
+    if (!link) return;
+    const { hostname, protocol } = new URL(link.href);
+    if (hostname === "wa.me" || hostname === "api.whatsapp.com") {
+      goal("whatsapp_click", { placement: "link" });
+      return;
+    }
+
+    if (protocol === "tel:" || protocol === "mailto:") {
+      goal("contact_click", { channel: protocol === "tel:" ? "phone" : "email" });
+    } else if (link.matches(".contact-card") && hostname === "2gis.kg") {
+      goal("contact_click", { channel: "map" });
+    } else if (hostname === "www.instagram.com" || hostname === "instagram.com") {
+      goal("contact_click", { channel: "instagram" });
+    }
+  };
+  document.addEventListener("click", trackContact);
+  document.addEventListener("auxclick", (event) => {
+    if (event.button === 1) trackContact(event);
+  });
 })();
