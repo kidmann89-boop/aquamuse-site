@@ -844,7 +844,65 @@ if (sizeCalculator) {
   const sisterResult = sizeCalculator.querySelector("[data-size-sister-result]");
   const catalogLink = sizeCalculator.querySelector("[data-size-catalog-link]");
   const saveStatus = sizeCalculator.querySelector("[data-size-save-status]");
+  const challenge = sizeCalculator.querySelector('[data-size-challenge]');
   let latestSave;
+  let widget;
+  let turnstileLoad;
+
+  function loadTurnstile() {
+    if (window.turnstile) return Promise.resolve(window.turnstile);
+    if (!turnstileLoad) {
+      turnstileLoad = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+        script.onload = () => resolve(window.turnstile);
+        script.onerror = reject;
+        document.head.append(script);
+      }).catch(error => {
+        turnstileLoad = null;
+        throw error;
+      });
+    }
+    return turnstileLoad;
+  }
+
+  async function saveMeasurements(bandCm, bustCm, size) {
+    const current = {};
+    latestSave = current;
+    const fail = () => {
+      if (latestSave === current) saveStatus.textContent = 'Размер рассчитан. Сохранить мерки не удалось.';
+    };
+    try {
+      const api = await loadTurnstile();
+      if (latestSave !== current) return;
+      widget = api.render(challenge, {
+        sitekey: '0x4AAAAAAGy3bwTtFX-HxMle',
+        action: 'size_calculator',
+        appearance: 'interaction-only',
+        size: 'flexible',
+        language: 'ru',
+        'response-field': false,
+        'error-callback': fail,
+        'timeout-callback': fail,
+        callback: async token => {
+          if (latestSave !== current || current.sent) return;
+          current.sent = true;
+          try {
+            const response = await fetch('https://admin.aquamuse.store/api/size-calculator-submissions', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true,
+              body: JSON.stringify({ bandCm, bustCm, size, token }),
+            });
+            if (latestSave !== current) return;
+            if (response.status === 429) {
+              saveStatus.textContent = 'Размер рассчитан. Слишком много попыток сохранения. Повторите через минуту.';
+            } else if (!response.ok) fail();
+            else saveStatus.textContent = '';
+          } catch { fail(); }
+        },
+      });
+    } catch { fail(); }
+  }
 
   const setMeasurementError = (input, hint, message) => {
     input.setAttribute("aria-invalid", String(Boolean(message)));
@@ -855,6 +913,10 @@ if (sizeCalculator) {
   const clearCalculation = () => {
     panel.hidden = true;
     latestSave = undefined;
+    if (widget != null) {
+      window.turnstile.remove(widget);
+      widget = undefined;
+    }
     saveStatus.textContent = "";
   };
 
@@ -895,20 +957,7 @@ if (sizeCalculator) {
     catalogLink.href = `catalog.html?category=byustgaltery&size=${encodeURIComponent(calculated.euSize)}#catalog-list`;
     window.aquamuseAnalytics?.goal("size_calc_complete");
 
-    const save = fetch("https://admin.aquamuse.store/api/size-calculator-submissions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "omit",
-      referrerPolicy: "no-referrer",
-      keepalive: true,
-      body: JSON.stringify({ bandCm, bustCm, size: `EU ${calculated.euSize} / UK ${calculated.ukSize}` })
-    });
-    latestSave = save;
-    save.then((response) => {
-      if (!response.ok) throw new Error("Size calculator submission failed");
-    }).catch(() => {
-      if (latestSave === save) saveStatus.textContent = "Не удалось сохранить мерки.";
-    });
+    saveMeasurements(bandCm, bustCm, `EU ${calculated.euSize} / UK ${calculated.ukSize}`);
   });
 }
 
