@@ -2010,9 +2010,12 @@ if (productModal) {
   let activeCatalogSize = normalizeCatalogSearchSize(requestedCatalogSize);
   let requestedProductCode = "";
   const catalogGrid = document.querySelector(".catalog-product-grid");
+  const catalogStatus = document.querySelector("[data-catalog-status]");
+  const catalogToolbar = document.querySelector(".catalog-toolbar");
   const catalogSizeNotice = document.createElement("div");
   const catalogSizeNoticeText = document.createElement("span");
   const catalogSizeReset = document.createElement("button");
+  catalogSizeNotice.hidden = true;
   catalogSizeNotice.className = "catalog-size-filter";
   catalogSizeNoticeText.setAttribute("role", "status");
   catalogSizeNoticeText.setAttribute("aria-live", "polite");
@@ -3091,17 +3094,31 @@ if (productModal) {
   const loadCatalogSync = async () => {
     try {
       const catalogPayload = await getCatalogSyncPayload();
+      if (!Array.isArray(catalogPayload?.table?.rows) || catalogPayload.status === "error") {
+        throw new Error("Invalid catalog response");
+      }
       const catalogSync = parseCatalogSyncPayload(catalogPayload);
       applyCatalogSync(catalogSync);
       const order = Array.isArray(catalogPayload.catalogOrder) ? catalogPayload.catalogOrder : [];
       catalogDisplayRanks = new Map(order.map((code, index) => [code, index]));
-    } catch (error) {
-      console.warn("Catalog sync unavailable", error);
-    } finally {
       syncCatalogBrandOptions();
       applyCatalogFilter();
-      openRequestedCatalogProduct();
+    } catch (error) {
+      console.warn("Catalog sync unavailable", error);
+      if (catalogStatus) {
+        catalogStatus.querySelector("strong").textContent = "Не удалось загрузить каталог.";
+        const retry = catalogStatus.querySelector("button");
+        retry.hidden = false;
+        retry.addEventListener("click", () => window.location.reload());
+      }
+      return;
     }
+
+    if (catalogStatus) catalogStatus.hidden = true;
+    if (catalogToolbar) catalogToolbar.hidden = false;
+    catalogSizeNotice.hidden = false;
+    if (catalogGrid) catalogGrid.hidden = false;
+    openRequestedCatalogProduct();
   };
 
   const findProductByCode = (productCode) => {
@@ -3354,7 +3371,7 @@ if (productModal) {
   };
 
   const openRequestedCatalogProduct = () => {
-    if (!requestedProductCode) return;
+    if (catalogGrid?.hidden || !requestedProductCode) return;
 
     const product = findProductByCode(requestedProductCode);
     if (product) openProduct(product, getProductOpener(requestedProductCode));
@@ -3391,7 +3408,6 @@ if (productModal) {
     }
   });
 
-  openRequestedCatalogProduct();
   loadCatalogSync();
 
   productModal.addEventListener("click", (event) => {
