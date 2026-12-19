@@ -2109,10 +2109,10 @@ if (productModal) {
     gallery.className = "catalog-card-gallery";
     images.forEach((item) => {
       const img = document.createElement("img");
-      img.src = item.src;
       img.alt = "";
       img.loading = "lazy";
       img.decoding = "async";
+      img.src = item.src;
       img.draggable = false;
       gallery.appendChild(img);
     });
@@ -2157,7 +2157,6 @@ if (productModal) {
       }
     }, true);
     opener.addEventListener("click", openProductModal);
-    syncCatalogCardGallery(opener);
   };
 
   const refreshProductOpeners = () => {
@@ -2213,8 +2212,8 @@ if (productModal) {
     card.setAttribute("aria-controls", "product-modal");
     card.innerHTML = `
       <span class="catalog-product-media" aria-hidden="true">
-        <img class="catalog-product-photo catalog-product-photo-primary" src="" alt="">
-        <img class="catalog-product-photo catalog-product-photo-hover" src="" alt="">
+        <img class="catalog-product-photo catalog-product-photo-primary" loading="lazy" decoding="async" alt="">
+        <img class="catalog-product-photo catalog-product-photo-hover" loading="lazy" decoding="async" alt="">
       </span>
       <span class="catalog-product-brand"></span>
       <span class="catalog-product-title"></span>
@@ -2222,12 +2221,7 @@ if (productModal) {
       <span class="catalog-product-sizes" aria-label="Размеры в наличии"></span>
     `;
 
-    const primary = card.querySelector(".catalog-product-photo-primary");
-    const hover = card.querySelector(".catalog-product-photo-hover");
-    if (primary) primary.src = images[0]?.src || "";
-    if (hover) hover.src = images[1]?.src || images[0]?.src || "";
     catalogGrid.appendChild(card);
-    refreshProductOpeners();
     bindCatalogProductOpener(card);
     return card;
   };
@@ -2937,6 +2931,7 @@ if (productModal) {
         createDynamicCatalogProduct(productCode, syncedProduct);
       }
     });
+    refreshProductOpeners();
 
     Object.entries(catalogSync).forEach(([productCode, syncedProduct]) => {
       const product = findProductByCode(productCode);
