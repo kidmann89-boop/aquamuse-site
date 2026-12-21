@@ -6,7 +6,7 @@
   <title>Корзина Aquamuse</title>
   <meta name="description" content="Корзина выбранных товаров Aquamuse.">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=20261221-shop1">
+  <link rel="stylesheet" href="styles.css?v=20261221-shop2">
   <script defer src="analytics.js?v=3"></script>
 </head>
 <body>
@@ -29,55 +29,40 @@
 
   <main>
     <section class="cart-page" data-cart-page>
-      <div class="cart-heading">
-        <p class="eyebrow">Корзина</p>
-        <h1>Добавленные товары</h1>
-        <p>Здесь сохраняются товары, которые вы добавили из карточек каталога.</p>
-      </div>
-      <div class="cart-empty" data-cart-empty>
+      <h1>Корзина <span data-cart-quantity></span></h1>
+      <div class="cart-empty" data-cart-empty hidden>
         <p>Корзина пока пустая.</p>
         <a class="button primary" href="catalog.html">Перейти в каталог</a>
       </div>
+      <p data-cart-error hidden>Не удалось загрузить размеры. <a class="size-help" href="korzina.html">Попробовать снова</a></p>
       <div class="cart-list" data-cart-list></div>
-      <div class="cart-summary" data-cart-summary hidden></div>
-      <div class="cart-actions">
-        <button class="button primary" type="button" data-cart-whatsapp hidden>&#1047;&#1072;&#1082;&#1072;&#1079;&#1072;&#1090;&#1100; &#1095;&#1077;&#1088;&#1077;&#1079; WhatsApp</button>
-        <a class="button primary" href="catalog.html">Продолжить выбор</a>
-        <button class="button secondary" type="button" data-cart-clear hidden>Очистить корзину</button>
+      <div class="cart-summary" aria-live="polite" data-cart-summary hidden></div>
+      <div class="cart-actions" hidden>
+        <button class="button primary" type="button" data-cart-whatsapp>&#1047;&#1072;&#1082;&#1072;&#1079;&#1072;&#1090;&#1100; &#1095;&#1077;&#1088;&#1077;&#1079; WhatsApp</button>
+        <a class="button secondary" href="catalog.html">Продолжить покупки</a>
+        <button class="cart-clear" type="button" data-cart-clear>Очистить корзину</button>
       </div>
     </section>
     <section class="product-modal" id="product-modal" data-product-modal hidden role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
       <button class="product-modal-backdrop" type="button" data-product-close aria-label="Закрыть карточку товара"></button>
       <div class="product-modal-panel">
+        <button class="product-modal-close" type="button" data-product-close aria-label="Закрыть">×</button>
         <div class="product-modal-scroll" data-product-scroll>
-          <button class="product-modal-close" type="button" data-product-close aria-label="Закрыть">×</button>
           <div class="product-modal-grid">
             <div class="product-gallery">
               <div class="product-gallery-main" data-product-zoom>
-                <img src="assets/catalog-ambra-model.jpg" alt="Черный комплект Ambra на модели" data-product-main-image>
+                <img alt="" data-product-main-image>
               </div>
-              <div class="product-thumbs" aria-label="Фотографии товара" data-product-thumbs>
-                <button class="is-active" type="button" data-product-thumb data-src="assets/catalog-ambra-model.jpg" data-alt="Черный комплект Ambra на модели"><img src="assets/catalog-ambra-model.jpg" alt=""></button>
-                <button type="button" data-product-thumb data-src="assets/catalog-ambra-set.jpg" data-alt="Черный комплект Ambra на белом фоне"><img src="assets/catalog-ambra-set.jpg" alt=""></button>
-                <button type="button" data-product-thumb data-src="assets/catalog-ambra-close.jpg" data-alt="Крупный план черного бюстгальтера Ambra"><img src="assets/catalog-ambra-close.jpg" alt=""></button>
-                <button type="button" data-product-thumb data-src="assets/catalog-ambra-back.jpg" data-alt="Спинка черного бюстгальтера Ambra"><img src="assets/catalog-ambra-back.jpg" alt=""></button>
-              </div>
+              <div class="product-thumbs" aria-label="Фотографии товара" data-product-thumbs></div>
             </div>
-
             <div class="product-details">
-              <p class="product-sku" data-product-sku>Артикул: 0876 OIL</p>
-              <h2 id="product-modal-title" data-product-title tabindex="-1">Бюстгальтер классический push-up</h2>
               <div class="product-meta">
-                <span>Бренд: <strong data-product-brand>AMBRA</strong></span>
-                <span class="product-new-badge" data-product-new-arrival hidden>NEW</span>
-                <div class="product-kit" data-product-kit hidden>
-                  <p>С этим товаром часто берут:</p>
-                  <div class="product-kit-list" data-product-kit-list></div>
-                </div>
+                <strong data-product-brand></strong>
+                <span class="product-new-badge" data-product-new-arrival hidden>Новинка</span>
               </div>
-              <p class="product-price" data-product-price>12 000 сом</p>
+              <h2 id="product-modal-title" data-product-title tabindex="-1"></h2>
+              <p class="product-price" data-product-price></p>
               <dl class="product-specs">
-                <div><dt>Цвет</dt><dd data-product-color>Черный</dd></div>
                 <div class="size-picker">
                   <dt id="size-label">Выберите размер</dt>
                   <dd>
@@ -87,26 +72,35 @@
                     <a class="size-help" data-size-consult target="_blank" rel="noopener">Уточнить в WhatsApp</a>
                   </dd>
                 </div>
-                <div><dt>Посадка</dt><dd data-product-fit>Формованная чашка, аккуратная поддержка, гладкая линия под одеждой.</dd></div>
               </dl>
-              <div class="product-actions">
-                <button class="button primary" type="button" data-product-whatsapp>&#1047;&#1072;&#1082;&#1072;&#1079;&#1072;&#1090;&#1100; &#1095;&#1077;&#1088;&#1077;&#1079; WhatsApp</button>
-                <button class="button secondary" type="button" data-product-cart>&#1044;&#1086;&#1073;&#1072;&#1074;&#1080;&#1090;&#1100; &#1074; &#1082;&#1086;&#1088;&#1079;&#1080;&#1085;&#1091;</button>
+              <details class="product-description">
+                <summary>Описание и посадка</summary>
+                <p data-product-fit></p>
+                <p data-product-note></p>
+                <p class="product-sku"><span data-product-color></span><span data-product-sku></span></p>
+              </details>
+              <div class="product-kit" data-product-kit hidden>
+                <p>Дополнить комплект</p>
+                <div class="product-kit-list" data-product-kit-list></div>
               </div>
-              <p class="product-note" data-product-note>Точную посадку лучше подтвердить на примерке: у разных брендов один и тот же размер может ощущаться по-разному.</p>
             </div>
           </div>
         </div>
-        <button class="product-swipe-hint" type="button" data-product-swipe-hint>
-          <span class="product-swipe-icon" aria-hidden="true"></span>
-          <span>
-            <strong>Свайпните вверх</strong>
-            <small data-product-swipe-label>WhatsApp и корзина</small>
-          </span>
-        </button>
+        <div class="product-actions">
+          <button class="button secondary" type="button" data-product-cart>В корзину</button>
+          <button class="button primary" type="button" data-product-whatsapp>Заказать в WhatsApp</button>
+        </div>
       </div>
     </section>
 
+    <dialog class="cart-confirm" aria-labelledby="added-heading">
+      <h2 id="added-heading">Товар добавлен в корзину</h2>
+      <p data-added-item></p>
+      <form method="dialog">
+        <button class="button secondary" autofocus>Продолжить покупки</button>
+        <a class="button primary" href="korzina.html">В корзину</a>
+      </form>
+    </dialog>
   </main>
 
   <footer class="site-footer">
@@ -123,6 +117,6 @@
     </nav>
     <p class="footer-note">© 2026 Aquamuse. Все права защищены.</p>
   </footer>
-  <script defer src="script.js?v=20261221-shop1"></script>
+  <script defer src="script.js?v=20261221-shop2"></script>
 </body>
 </html>

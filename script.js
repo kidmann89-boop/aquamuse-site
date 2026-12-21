@@ -668,7 +668,7 @@ const canOrderProducts = async (productCodes, isComingSoon = false) => {
   return false;
 };
 
-const initCartPage = () => {
+const initCartPage = (ready, findProduct, selection) => {
   const page = document.querySelector("[data-cart-page]");
   const list = document.querySelector("[data-cart-list]");
   const empty = document.querySelector("[data-cart-empty]");
@@ -709,99 +709,142 @@ const initCartPage = () => {
         max: result.max + price.max
       };
     }, { min: 0, max: 0 });
-    const totalText = totals.min
+    const totalText = totals.min && items.every(item => getCartItemPriceRange(item).min)
       ? totals.min === totals.max
         ? formatCartMoney(totals.min)
         : `${formatCartMoney(totals.min).replace(/\s+\S+$/, "")} - ${formatCartMoney(totals.max)}`
       : "\u0441\u0443\u043c\u043c\u0430 \u0443\u0442\u043e\u0447\u043d\u044f\u0435\u0442\u0441\u044f";
 
-    return {
-      count: items.length,
-      totalText,
-      text: `\u0414\u043e\u0431\u0430\u0432\u043b\u0435\u043d\u043e ${items.length} \u0442\u043e\u0432\u0430\u0440\u043e\u0432 \u043d\u0430 \u0441\u0443\u043c\u043c\u0443 ${totalText}.`
-    };
+    return { totalText };
   };
+
+  let catalog;
+  const findItemProduct = item => catalog?.[item.productCode] && findProduct(item.productCode);
+  const sizesFor = product => product && !product.isComingSoon ? product.sizes : [];
+  const validSize = item => sizesFor(findItemProduct(item)).includes(item.size);
 
   const renderCart = () => {
     const items = readCartItems();
-    const cartSummary = getCartSummary(items);
-    list.textContent = "";
-    empty.hidden = items.length > 0;
-    if (summary) {
-      summary.hidden = items.length === 0;
-      summary.textContent = cartSummary.text;
-    }
-    if (clearButton) {
-      clearButton.hidden = items.length === 0;
-    }
-    if (whatsappButton) {
-      whatsappButton.hidden = items.length === 0;
-    }
+    const count = items.length;
+    list.replaceChildren();
+    page.querySelector("[data-cart-quantity]").textContent = count ? "(" + count + ")" : "";
+    empty.hidden = count > 0;
+    summary.hidden = page.querySelector(".cart-actions").hidden = !count;
+    whatsappButton.disabled = !catalog;
+    const total = document.createElement("strong");
+    total.textContent = catalog && items.every(validSize) ? getCartSummary(items).totalText : "Уточняется";
+    summary.replaceChildren("Итого", total);
 
     items.forEach((item, index) => {
+      const product = findItemProduct(item);
+      const sizes = sizesFor(product);
       const card = document.createElement("article");
-      const title = document.createElement("h2");
-      const titleLink = document.createElement("button");
-      const details = document.createElement("dl");
-      const remove = document.createElement("button");
       card.className = "cart-item";
-      titleLink.textContent = item.title || "\u0422\u043e\u0432\u0430\u0440";
-      titleLink.type = "button";
-      titleLink.dataset.cartProductCode = item.productCode || "";
-      titleLink.dataset.cartItemId = item.id;
-      titleLink.dataset.cartSize = item.size || "";
-      titleLink.addEventListener("click", () => {
-        document.dispatchEvent(new CustomEvent("aquamuse:open-product", {
-          detail: { productCode: item.productCode || "", opener: titleLink }
-        }));
-      });
-      title.appendChild(titleLink);
-
-      [
-        ["\u0420\u0430\u0437\u043c\u0435\u0440", item.size || "\u043d\u0435 \u0432\u044b\u0431\u0440\u0430\u043d"],
-        ["\u0426\u0435\u043d\u0430", item.price || "\u0443\u0442\u043e\u0447\u043d\u044f\u0435\u0442\u0441\u044f"],
-        ["\u0421\u043a\u0438\u0434\u043a\u0430", item.discountPercent ? `-${item.discountPercent}%` : "\u043d\u0435\u0442"]
-      ].forEach(([label, value]) => {
-        const row = document.createElement("div");
-        const dt = document.createElement("dt");
-        const dd = document.createElement("dd");
-        dt.textContent = label;
-        dd.textContent = value;
-        if (label === "Размер" && !item.size) {
-          const choose = document.createElement("button");
-          choose.type = "button";
-          choose.className = "size-help";
-          choose.textContent = "Выберите размер";
-          choose.addEventListener("click", () => titleLink.click());
-          dd.replaceChildren(choose);
+      card.innerHTML = `
+        <button type="button" class="cart-photo" tabindex="-1"><img alt=""></button>
+        <div class="cart-info">
+          <h2><button type="button" data-cart-product-code></button></h2>
+          <label>Размер <select></select></label>
+          <div class="cart-price"></div>
+        </div>
+        <button type="button" class="cart-remove">×</button>`;
+      const title = card.querySelector("[data-cart-product-code]");
+      const photo = card.querySelector(".cart-photo");
+      const thumb = photo.querySelector("img");
+      const remove = card.querySelector(".cart-remove");
+      const select = card.querySelector("select");
+      const price = card.querySelector(".cart-price");
+      const name = product?.title || item.title || "Товар";
+      title.textContent = name;
+      title.dataset.cartProductCode = item.productCode;
+      title.dataset.cartItemId = item.id;
+      title.dataset.cartSize = item.size || "";
+      title.addEventListener("click", () => document.dispatchEvent(new CustomEvent("aquamuse:open-product", {
+        detail: { productCode: item.productCode, opener: title }
+      })));
+      photo.setAttribute("aria-label", name);
+      photo.addEventListener("click", () => title.click());
+      thumb.onerror = () => { thumb.onerror = null; thumb.src = "assets/logo-aquamuse.svg"; };
+      thumb.src = product?.images?.[0]?.src || "assets/logo-aquamuse.svg";
+      if (!validSize(item)) {
+        const prompt = !catalog ? item.size || "Уточняется" : sizes.length ? "Выберите" : "Нет в наличии";
+        select.add(new Option(prompt, ""));
+        select.options[0].disabled = true;
+      }
+      sizes.forEach(size => select.add(new Option(size, size, false, item.size === size)));
+      select.disabled = !sizes.length;
+      select.required = true;
+      select.setAttribute("aria-label", "Размер — " + name);
+      select.addEventListener("change", () => {
+        const latest = readCartItems();
+        const row = latest.find(entry => entry.id === item.id);
+        if (row && sizes.includes(select.value)) {
+          Object.assign(row, selection(product, select.value));
+          writeCartItems(latest);
         }
-        row.append(dt, dd);
-        details.appendChild(row);
+        renderCart();
+        list.querySelectorAll("select")[index]?.focus({preventScroll:true});
       });
-
-      remove.className = "button secondary cart-remove";
-      remove.type = "button";
-      remove.textContent = "\u0423\u0434\u0430\u043b\u0438\u0442\u044c";
+      price.textContent = item.price || "Цена уточняется";
+      if (item.discountPercent > 0) {
+        const discount = document.createElement("span");
+        discount.textContent = "−" + item.discountPercent + "%";
+        price.appendChild(discount);
+      }
+      remove.setAttribute("aria-label", "Удалить " + name);
       remove.addEventListener("click", () => {
-        const nextItems = readCartItems();
-        nextItems.splice(index, 1);
-        writeCartItems(nextItems);
+        writeCartItems(readCartItems().filter(entry => entry.id !== item.id));
         updateCartIndicators();
         renderCart();
       });
-
-      card.append(title, details, remove);
       list.appendChild(card);
     });
   };
+
+  const refresh = () => {
+    // Reconcile saved sizes with the current prices and availability.
+    const items = readCartItems();
+    let changed = false;
+    for (const item of items) {
+      const product = findItemProduct(item);
+      const sizes = sizesFor(product);
+      if (!sizes.length) continue;
+      const size = validSize(item) ? item.size : !item.size && sizes.length === 1 ? sizes[0] : "";
+      if (!size) continue;
+      const next = selection(product, size);
+      if (Object.keys(next).some(key => next[key] !== item[key])) {
+        Object.assign(item, next);
+        changed = true;
+      }
+    }
+    if (changed) writeCartItems(items);
+    renderCart();
+    updateCartIndicators();
+  };
+  ready.then(result => {
+    catalog = result;
+    page.querySelector("[data-cart-error]").hidden = Boolean(result) || !readCartItems().length;
+    refresh();
+  });
+  document.addEventListener("aquamuse:cart-updated", refresh);
+  window.addEventListener("pageshow", refresh);
+  window.addEventListener("storage", event => {
+    if (event.key === CART_STORAGE_KEY || event.key === null) refresh();
+  });
 
   whatsappButton?.addEventListener("click", async () => {
     const items = readCartItems();
     if (!items.length) return;
 
-    const missingSize = items.findIndex(item => !item.size);
+    const missingSize = items.findIndex(item => !validSize(item));
     if (missingSize !== -1) {
-      list.querySelectorAll("[data-cart-product-code]")[missingSize]?.click();
+      const select = list.querySelectorAll("select")[missingSize];
+      if (select.disabled) {
+        window.alert("Товар недоступен. Удалите его из корзины или уточните наличие.");
+      } else {
+        select.focus();
+        select.reportValidity();
+      }
       return;
     }
     whatsappButton.disabled = true;
@@ -815,12 +858,13 @@ const initCartPage = () => {
       const discountText = item.discountPercent ? `, \u0441\u043a\u0438\u0434\u043a\u0430 -${item.discountPercent}%` : "";
       return `${index + 1}. "${item.title || "\u0422\u043e\u0432\u0430\u0440"}"${sizeText}${priceText}${discountText}`;
     });
-    const text = `\u042f \u0431\u044b \u0445\u043e\u0442\u0435\u043b\u0430 \u0437\u0430\u043a\u0430\u0437\u0430\u0442\u044c:\n${lines.join("\n")}\n\n\u0418\u0442\u043e\u0433: ${getCartSummary(items).text}`;
+    const text = `\u042f \u0431\u044b \u0445\u043e\u0442\u0435\u043b\u0430 \u0437\u0430\u043a\u0430\u0437\u0430\u0442\u044c:\n${lines.join("\n")}\n\n\u0418\u0442\u043e\u0433: ${getCartSummary(items).totalText}`;
     window.aquamuseAnalytics?.goal("whatsapp_click", { placement: "cart" });
     window.location.href = `https://wa.me/996550333087?text=${encodeURIComponent(text)}`;
   });
 
   clearButton?.addEventListener("click", () => {
+    if (!window.confirm("Удалить все товары из корзины?")) return;
     writeCartItems([]);
     updateCartIndicators();
     renderCart();
@@ -828,8 +872,6 @@ const initCartPage = () => {
 
   renderCart();
 };
-
-initCartPage();
 
 const form = document.querySelector(".booking-form");
 
@@ -2018,8 +2060,6 @@ if (productModal) {
   const catalogBrandSelect = document.querySelector("[data-catalog-brand]");
   const productClose = productModal.querySelector(".product-modal-close");
   const productScroll = productModal.querySelector("[data-product-scroll]");
-  const productSwipeHint = productModal.querySelector("[data-product-swipe-hint]");
-  const productSwipeLabel = productModal.querySelector("[data-product-swipe-label]");
   const productGalleryMain = productModal.querySelector("[data-product-zoom]");
   const productMainImage = productModal.querySelector("[data-product-main-image]");
   const productThumbsContainer = productModal.querySelector("[data-product-thumbs]");
@@ -3226,6 +3266,13 @@ if (productModal) {
   const sizeConsult = productModal.querySelector("[data-size-consult]");
   let editingCartId = "";
 
+  const cartSelection = (product, size) => ({
+    title: product.title || "",
+    size,
+    price: getProductOrderPriceText(product, size),
+    discountPercent: getSizeDiscountPercent(product, size) || 0
+  });
+
   const renderProductSizes = (product) => {
     if (!productSizes) {
       return;
@@ -3236,7 +3283,7 @@ if (productModal) {
     const code = normalizeProductCode(product.productCode || product.sku);
     const source = lastFocusedElement?.dataset;
     editingCartId = source?.cartProductCode === code ? source.cartItemId : "";
-    productCart.textContent = editingCartId ? "Сохранить размер" : "Добавить в корзину";
+    productCart.textContent = editingCartId ? "Сохранить" : "В корзину";
     productCart.hidden = productWhatsapp.hidden = !sizes.length;
     sizeLabel.textContent = sizes.length ? "Выберите размер" : "Наличие";
     sizeConsult.href = "https://wa.me/996550333087?text=" + encodeURIComponent(
@@ -3269,6 +3316,7 @@ if (productModal) {
 
     productThumbsContainer.querySelectorAll("[data-product-thumb]").forEach((item) => {
       item.classList.toggle("is-active", item === button);
+      item.setAttribute("aria-pressed", String(item === button));
     });
   };
 
@@ -3278,11 +3326,15 @@ if (productModal) {
     }
 
     productThumbsContainer.textContent = "";
+    productThumbsContainer.hidden = product.images.length < 2;
+    productThumbsContainer.scrollLeft = 0;
 
     product.images.forEach((image, index) => {
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.productThumb = "";
+      button.setAttribute("aria-label", "Фото " + (index + 1));
+      button.setAttribute("aria-pressed", String(index === 0));
       button.dataset.src = image.src;
       button.dataset.alt = image.alt;
       if (index === 0) {
@@ -3330,15 +3382,12 @@ if (productModal) {
     setText(productNote, product.note);
     renderProductSizes(product);
     renderProductThumbs(product);
-    if (productScroll && productSwipeHint && productSwipeLabel) {
-      const swipeTopics = [product.isComingSoon ? "Подробности о товаре" : "WhatsApp и корзина"];
-      if (productKit && !productKit.hidden) swipeTopics.push("товары к комплекту");
-      productSwipeLabel.textContent = swipeTopics.join(" · ");
-      productScroll.scrollTop = 0;
-      productSwipeHint.hidden = false;
-    }
+    productModal.querySelector(".product-description").open = false;
+    productScroll.scrollTop = 0;
   };
 
+  let pendingConfirmation = null;
+  const confirmation = document.querySelector(".cart-confirm");
   const hideProductModal = () => {
     if (productModal.hidden) return;
 
@@ -3347,7 +3396,15 @@ if (productModal) {
     productCloseWatcher?.destroy();
     productCloseWatcher = null;
     requestAnimationFrame(() => {
-      if (productModal.hidden) lastFocusedElement?.focus({ preventScroll: true });
+      if (!productModal.hidden) return;
+      lastFocusedElement?.focus({ preventScroll: true });
+      if (pendingConfirmation) {
+        const item = pendingConfirmation;
+        pendingConfirmation = null;
+        confirmation.querySelector("[data-added-item]").textContent =
+          [item.title, "Размер " + item.size, item.price].filter(Boolean).join(" · ");
+        confirmation.showModal();
+      }
     });
   };
 
@@ -3433,16 +3490,10 @@ if (productModal) {
   const addCurrentProductToCart = async () => {
     if (!currentProduct || !(await checkCurrentProduct(productCart, currentProduct))) return;
 
-    const discountPercent = currentSelectedSize
-      ? getSizeDiscountPercent(currentProduct, currentSelectedSize)
-      : (getDisplayDiscountPercent(currentProduct) || currentProduct.discountPercent || 0);
     const item = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      id: crypto.randomUUID(),
       productCode: normalizeProductCode(currentProduct.productCode || currentProduct.sku || ""),
-      title: currentProduct.title || "",
-      size: currentSelectedSize,
-      price: getProductOrderPriceText(currentProduct, currentSelectedSize),
-      discountPercent
+      ...cartSelection(currentProduct, currentSelectedSize)
     };
     const items = readCartItems();
     if (editingCartId) {
@@ -3455,7 +3506,9 @@ if (productModal) {
     writeCartItems(items);
     updateCartIndicators();
     if (!editingCartId) window.aquamuseAnalytics?.addToCart(item);
-    window.location.href = "korzina.html";
+    document.dispatchEvent(new Event("aquamuse:cart-updated"));
+    if (!editingCartId) pendingConfirmation = item;
+    closeProductModal();
   };
 
   const openRequestedCatalogProduct = () => {
@@ -3466,15 +3519,6 @@ if (productModal) {
   };
 
   productOpeners.forEach(bindCatalogProductOpener);
-
-  productScroll?.addEventListener("scroll", () => {
-    productSwipeHint.hidden = productScroll.scrollTop >= 64;
-  }, { passive: true });
-  productSwipeHint?.addEventListener("click", () => {
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    productTitle.focus({ preventScroll: true });
-    productTitle.scrollIntoView({ block: "start", behavior: reduceMotion ? "instant" : "smooth" });
-  });
 
   productCart?.addEventListener("click", addCurrentProductToCart);
   productWhatsapp?.addEventListener("click", async () => {
@@ -3504,6 +3548,7 @@ if (productModal) {
   });
 
   const catalogReady = loadCatalogSync();
+  initCartPage(catalogReady, findProductByCode, cartSelection);
 
   productModal.addEventListener("click", (event) => {
     if (event.target.closest("[data-product-close]")) {
