@@ -988,27 +988,25 @@ h3 { margin-bottom: 10px; font-size: 20px; line-height: 1.2; }
 .catalog-page {
   width: min(1660px, calc(100% - 36px));
   margin-inline: auto;
-  padding: clamp(52px, 6vw, 82px) 0 96px;
+  padding: 32px 0 96px;
+  scroll-margin-top: 132px;
 }
 
 .catalog-heading {
-  display: grid;
-  grid-template-columns: minmax(0, 720px) minmax(280px, 430px);
-  gap: 36px;
-  align-items: end;
-  margin-bottom: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
 }
-
-.catalog-heading h2 {
-  margin: 0;
-  max-width: 760px;
-  font-size: clamp(42px, 6vw, 74px);
+.catalog-heading .sticky-whatsapp {
+  position: static;
+  width: 42px;
+  height: 42px;
+  box-shadow: none;
 }
-
-.catalog-heading > p {
+#catalog-title {
   margin: 0;
-  color: var(--muted);
-  font-size: 18px;
+  font-size: clamp(32px, 4vw, 48px);
 }
 
 .catalog-product-grid {
@@ -1470,7 +1468,8 @@ h3 { margin-bottom: 10px; font-size: 20px; line-height: 1.2; }
 }
 
 .product-specs dd button:hover,
-.product-specs dd button:focus-visible,
+.product-specs dd button:focus-visible { border-color: var(--wine); }
+
 .product-specs dd button.is-active {
   border-color: var(--wine);
   background: var(--wine);
@@ -2566,49 +2565,93 @@ input, select, textarea {
 
 .footer-note { margin: 0; }
 
+.menu-instagram { display: none; }
+
 .sticky-whatsapp {
   position: fixed;
-  left: 18px;
-  right: 18px;
-  bottom: 16px;
-  z-index: 40;
+  right: 14px;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  z-index: 19;
   display: none;
-  min-height: 52px;
+  width: 46px;
+  height: 46px;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
-  color: #fff;
+  border-radius: 50%;
   background: var(--wine);
-  box-shadow: 0 16px 38px rgba(39, 33, 31, .24);
-  font-weight: 800;
-  transition: transform .2s ease, box-shadow .2s ease, background .2s ease;
+  color: white;
+  box-shadow: 0 4px 16px rgba(39, 33, 31, .18);
+}
+
+body.modal-open .sticky-whatsapp { display: none; }
+#calculator-title { scroll-margin-top: 140px; }
+
+.product-specs .size-picker {
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+.size-picker dt { font-weight: 700; color: var(--ink); }
+.size-picker dd { align-items: center; column-gap: 18px; }
+.product-specs [data-product-sizes] {
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+  gap: 8px;
+}
+.product-specs [data-product-size] {
+  border-radius: 8px;
+  min-height: 44px;
+  min-width: 48px;
+}
+[data-product-sizes].needs-size {
+  outline: 2px solid var(--wine);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+[data-size-status] {
+  width: 100%;
+  font-weight: 600;
+  color: var(--wine);
+  margin: 4px 0 0;
+}
+[data-size-status]:empty { display: none; }
+.size-help {
+  background: none;
+  border: none;
+  padding: 4px 0;
+  font: inherit;
+  font-size: 14px;
+  color: var(--wine);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
 }
 
 @media (max-width: 980px) {
+  :root { --header-height: 68px; }
+  .discount-alert { position: relative; }
+  body.has-discount-alert .site-header { top: 0; }
+  .catalog-page { scroll-margin-top: 68px; }
   .site-header {
-    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-columns: 1fr auto 1fr;
     gap: 8px;
-    padding: 14px;
+    padding: 8px 14px;
   }
   .site-header > .brand {
     position: static;
-    grid-column: 1;
-    grid-row: 1;
-    width: clamp(112px, 34vw, 142px);
-    min-width: 112px;
-    transform: none;
-  }
-  .header-social {
-    display: inline-grid;
     grid-column: 2;
     grid-row: 1;
-    justify-self: end;
+    width: 124px;
+    min-width: 0;
+    transform: none;
   }
+  .header-social { display: none; }
+  .menu-instagram { display: block; }
   .nav-toggle {
     display: block;
-    grid-column: 4;
+    grid-column: 1;
     grid-row: 1;
-    justify-self: end;
+    justify-self: start;
   }
   .header-cart {
     grid-column: 3;
@@ -2620,10 +2663,14 @@ input, select, textarea {
     grid-column: 1 / -1;
     grid-row: 2;
     justify-content: start;
-    flex-wrap: wrap;
-    padding: 12px 0 4px;
+    flex-direction: column;
+    gap: 0;
+    padding: 4px 0;
+    max-height: 65dvh;
+    overflow-y: auto;
   }
   .main-nav.open { display: flex; }
+  .main-nav a { padding: 12px 6px; border-top: 1px solid var(--line); }
   .header-cta { display: none; }
   .pain-list, .fit-grid, .brand-list, .blog-grid, .product-grid.large, .measure-grid { grid-template-columns: repeat(2, 1fr); }
   .home-featured-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -2636,7 +2683,7 @@ input, select, textarea {
   .before-after-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .before-after-card.featured { grid-template-columns: 1fr; }
   .before-after-card.featured .compare-image img { min-height: 0; }
-  .catalog-heading, .product-modal-grid { grid-template-columns: 1fr; }
+  .product-modal-grid { grid-template-columns: 1fr; }
   .selection-look-grid { grid-template-columns: 1fr 1fr; }
   .selection-look-card-wide { grid-column: auto; min-height: 420px; }
   .selection-look-card { min-height: 420px; }
@@ -2716,10 +2763,7 @@ input, select, textarea {
   .contacts-lead { max-width: 300px; }
   .section { padding-top: 58px; padding-bottom: 58px; }
   .section-heading { align-items: start; flex-direction: column; }
-  .catalog-page { width: 100%; padding: 48px 18px 70px; }
-  .catalog-heading { gap: 16px; margin-bottom: 24px; }
-  .catalog-heading h2 { font-size: 34px; }
-  .catalog-heading > p { font-size: 16px; }
+  .catalog-page { width: 100%; padding: 18px 16px 60px; }
   .catalog-product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 12px; }
   .catalog-product-card { padding: 0 0 8px; overflow-wrap: anywhere; }
   .catalog-product-media { aspect-ratio: 3 / 4.2; }
@@ -2811,7 +2855,8 @@ input, select, textarea {
   .split-media, .page-hero img { min-height: 360px; }
   .final-cta { margin-bottom: 58px; }
   .sticky-whatsapp { display: flex; }
-  body { padding-bottom: 76px; }
+  body:has(.main-nav.open) > .sticky-whatsapp { display: none; }
+
 }
 
 @media (max-width: 720px) and (prefers-reduced-motion: no-preference) {

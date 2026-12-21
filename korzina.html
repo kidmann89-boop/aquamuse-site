@@ -6,16 +6,16 @@
   <title>Корзина Aquamuse</title>
   <meta name="description" content="Корзина выбранных товаров Aquamuse.">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=20261213-product-new">
+  <link rel="stylesheet" href="styles.css?v=20261221-shop1">
   <script defer src="analytics.js?v=3"></script>
 </head>
 <body>
   <header class="site-header">
     <a class="brand" href="index.html" aria-label="Aquamuse на главную"><img src="assets/logo-aquamuse.svg" alt="Aquamuse"></a>
-    <button class="nav-toggle" type="button" aria-label="Меню" aria-expanded="true" aria-controls="main-nav">
+    <button class="nav-toggle" type="button" aria-label="Меню" aria-expanded="false" aria-controls="main-nav">
       <span></span><span></span><span></span>
     </button>
-    <nav id="main-nav" class="main-nav open" aria-label="Главная навигация">
+    <nav id="main-nav" class="main-nav" aria-label="Главная навигация">
       <a href="podbor-byustgaltera-bishkek.html">Подбор</a>
       <a href="catalog.html">Каталог</a>
       <a href="razmery.html">Калькулятор размеров</a>
@@ -78,7 +78,15 @@
               <p class="product-price" data-product-price>12 000 сом</p>
               <dl class="product-specs">
                 <div><dt>Цвет</dt><dd data-product-color>Черный</dd></div>
-                <div><dt>Размеры</dt><dd data-product-sizes><span>70/B</span><span>70/C</span></dd></div>
+                <div class="size-picker">
+                  <dt id="size-label">Выберите размер</dt>
+                  <dd>
+                    <div data-product-sizes role="group" aria-labelledby="size-label"></div>
+                    <p data-size-status role="status"></p>
+                    <a class="size-help" href="razmery.html#calculator-title" target="_blank" rel="noopener">Как определить размер?</a>
+                    <a class="size-help" data-size-consult target="_blank" rel="noopener">Уточнить в WhatsApp</a>
+                  </dd>
+                </div>
                 <div><dt>Посадка</dt><dd data-product-fit>Формованная чашка, аккуратная поддержка, гладкая линия под одеждой.</dd></div>
               </dl>
               <div class="product-actions">
@@ -115,6 +123,6 @@
     </nav>
     <p class="footer-note">© 2026 Aquamuse. Все права защищены.</p>
   </footer>
-  <script defer src="script.js?v=20261215-metrica"></script>
+  <script defer src="script.js?v=20261221-shop1"></script>
 </body>
 </html>

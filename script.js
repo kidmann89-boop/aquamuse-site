@@ -88,6 +88,27 @@ const updateCartIndicators = () => {
 };
 
 if (toggle && nav) {
+  const instagram = document.createElement("a");
+  instagram.className = "menu-instagram";
+  instagram.href = instagramUrl;
+  instagram.target = "_blank";
+  instagram.rel = "noopener";
+  instagram.textContent = "Instagram";
+  nav.appendChild(instagram);
+  const closeMenu = () => {
+    nav.classList.remove("open");
+    toggle.setAttribute("aria-expanded", "false");
+  };
+  nav.addEventListener("click", closeMenu);
+  document.addEventListener("click", event => {
+    if (!toggle.contains(event.target)) closeMenu();
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && nav.classList.contains("open")) {
+      closeMenu();
+      toggle.focus();
+    }
+  });
   toggle.addEventListener("click", () => {
     const isOpen = nav.classList.toggle("open");
     toggle.setAttribute("aria-expanded", String(isOpen));
@@ -143,9 +164,25 @@ updateCartIndicators();
 
 const stickyWhatsapp = document.createElement("a");
 stickyWhatsapp.className = "sticky-whatsapp";
-stickyWhatsapp.href = whatsappUrl;
-stickyWhatsapp.textContent = "Записаться в WhatsApp";
-document.body.appendChild(stickyWhatsapp);
+stickyWhatsapp.href = "https://wa.me/996550333087?text=" + encodeURIComponent("Здравствуйте! Нужна консультация по белью.");
+stickyWhatsapp.setAttribute("aria-label", "Консультация в WhatsApp");
+stickyWhatsapp.innerHTML = '<svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3.7 16.8a9.6 9.6 0 1 1 3.6 3.6L2 22z"/><path fill="currentColor" stroke="none" d="M8 6.6c-.6 0-1.7 1.1-1.7 2.6 0 3.2 5 8.2 8.6 8.2 1.5 0 2.6-1.1 2.6-2.5 0-.4-2.7-1.8-3.1-1.6l-1.2 1.4a8.8 8.8 0 0 1-4-3.8l1.2-1.4c.1-.3-1-2.9-1.4-2.9z"/></svg>';
+const catalogHeading = document.querySelector(".catalog-heading");
+if (catalogHeading) {
+  catalogHeading.appendChild(stickyWhatsapp);
+} else if (!document.querySelector("[data-cart-whatsapp]")) {
+  document.body.appendChild(stickyWhatsapp);
+  // Keep the floating control clear of in-page actions.
+  const visibleActions = new Set();
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) visibleActions.add(entry.target);
+      else visibleActions.delete(entry.target);
+    }
+    stickyWhatsapp.hidden = visibleActions.size > 0;
+  });
+  document.querySelectorAll('main a[href*="wa.me"], main form, footer').forEach(el => observer.observe(el));
+}
 
 const requestCatalogPayload = (sourceUrl) => new Promise((resolve, reject) => {
   const callbackName = `aquamuseCatalogSync${Date.now()}${Math.random().toString(36).slice(2)}`;
@@ -711,6 +748,8 @@ const initCartPage = () => {
       titleLink.textContent = item.title || "\u0422\u043e\u0432\u0430\u0440";
       titleLink.type = "button";
       titleLink.dataset.cartProductCode = item.productCode || "";
+      titleLink.dataset.cartItemId = item.id;
+      titleLink.dataset.cartSize = item.size || "";
       titleLink.addEventListener("click", () => {
         document.dispatchEvent(new CustomEvent("aquamuse:open-product", {
           detail: { productCode: item.productCode || "", opener: titleLink }
@@ -728,6 +767,14 @@ const initCartPage = () => {
         const dd = document.createElement("dd");
         dt.textContent = label;
         dd.textContent = value;
+        if (label === "Размер" && !item.size) {
+          const choose = document.createElement("button");
+          choose.type = "button";
+          choose.className = "size-help";
+          choose.textContent = "Выберите размер";
+          choose.addEventListener("click", () => titleLink.click());
+          dd.replaceChildren(choose);
+        }
         row.append(dt, dd);
         details.appendChild(row);
       });
@@ -752,6 +799,11 @@ const initCartPage = () => {
     const items = readCartItems();
     if (!items.length) return;
 
+    const missingSize = items.findIndex(item => !item.size);
+    if (missingSize !== -1) {
+      list.querySelectorAll("[data-cart-product-code]")[missingSize]?.click();
+      return;
+    }
     whatsappButton.disabled = true;
     const canOrder = await canOrderProducts(items.map((item) => item.productCode));
     whatsappButton.disabled = false;
@@ -2169,7 +2221,7 @@ if (productModal) {
   };
 
   const createDynamicCatalogProduct = (productCode, syncedProduct) => {
-    if (!catalogGrid || findProductByCode(productCode)) {
+    if (findProductByCode(productCode)) {
       return null;
     }
 
@@ -2201,6 +2253,7 @@ if (productModal) {
       images
     };
 
+    if (!catalogGrid) return null;
     const product = catalogProducts[productId];
     const card = document.createElement("button");
     card.className = "catalog-product-card";
@@ -3087,12 +3140,13 @@ if (productModal) {
   };
 
   const loadCatalogSync = async () => {
+    let catalogSync;
     try {
       const catalogPayload = await getCatalogSyncPayload();
       if (!Array.isArray(catalogPayload?.table?.rows) || catalogPayload.status === "error") {
         throw new Error("Invalid catalog response");
       }
-      const catalogSync = parseCatalogSyncPayload(catalogPayload);
+      catalogSync = parseCatalogSyncPayload(catalogPayload);
       applyCatalogSync(catalogSync);
       const order = Array.isArray(catalogPayload.catalogOrder) ? catalogPayload.catalogOrder : [];
       catalogDisplayRanks = new Map(order.map((code, index) => [code, index]));
@@ -3114,6 +3168,7 @@ if (productModal) {
     catalogSizeNotice.hidden = false;
     if (catalogGrid) catalogGrid.hidden = false;
     openRequestedCatalogProduct();
+    return catalogSync;
   };
 
   const findProductByCode = (productCode) => {
@@ -3166,20 +3221,45 @@ if (productModal) {
     });
   };
 
+  const sizeStatus = productModal.querySelector("[data-size-status]");
+  const sizeLabel = productModal.querySelector("#size-label");
+  const sizeConsult = productModal.querySelector("[data-size-consult]");
+  let editingCartId = "";
+
   const renderProductSizes = (product) => {
     if (!productSizes) {
       return;
     }
 
     const fallback = product.isComingSoon ? comingSoonLabel : (product.sizeText || "уточнить");
-    renderSizeBadges(productSizes, product.sizes, fallback, {
+    const sizes = product.isComingSoon ? [] : product.sizes;
+    const code = normalizeProductCode(product.productCode || product.sku);
+    const source = lastFocusedElement?.dataset;
+    editingCartId = source?.cartProductCode === code ? source.cartItemId : "";
+    productCart.textContent = editingCartId ? "Сохранить размер" : "Добавить в корзину";
+    productCart.hidden = productWhatsapp.hidden = !sizes.length;
+    sizeLabel.textContent = sizes.length ? "Выберите размер" : "Наличие";
+    sizeConsult.href = "https://wa.me/996550333087?text=" + encodeURIComponent(
+      "Здравствуйте! Помогите уточнить размер и наличие модели " + product.title + " (" + code + ")."
+    );
+    sizeStatus.textContent = "";
+    productSizes.classList.remove("needs-size");
+    renderSizeBadges(productSizes, sizes, fallback, {
       interactive: true,
       getDiscountPercent: (size) => getSizeDiscountPercent(product, size),
       onSelect: (size) => {
         currentSelectedSize = size;
+        productSizes.classList.remove("needs-size");
+        sizeStatus.textContent = "Выбран размер " + size;
         setProductPriceForSize(product, size);
       }
     });
+    const preferred = editingCartId ? source.cartSize : activeCatalogSize;
+    const buttons = [...productSizes.querySelectorAll("[data-product-size]")];
+    const match = buttons.length === 1 ? buttons[0] : buttons.find(button =>
+      preferred && normalizeSizeKey(button.dataset.productSize) === normalizeSizeKey(preferred)
+    );
+    match?.click();
   };
 
   const setActiveThumb = (button) => {
@@ -3333,6 +3413,13 @@ if (productModal) {
   };
 
   const checkCurrentProduct = async (button, product) => {
+    if (!currentSelectedSize) {
+      productSizes.classList.add("needs-size");
+      sizeStatus.textContent = "Сначала выберите размер.";
+      productSizes.querySelector("button")?.focus({ preventScroll: true });
+      productSizes.closest(".size-picker").scrollIntoView({ block: "center", behavior: "instant" });
+      return false;
+    }
     const productCode = normalizeProductCode(product.productCode || product.sku || "");
     button.disabled = true;
     try {
@@ -3358,10 +3445,16 @@ if (productModal) {
       discountPercent
     };
     const items = readCartItems();
-    items.push(item);
+    if (editingCartId) {
+      const index = items.findIndex(entry => entry.id === editingCartId && entry.productCode === item.productCode);
+      if (index === -1) return;
+      items[index] = { ...item, id: editingCartId };
+    } else {
+      items.push(item);
+    }
     writeCartItems(items);
     updateCartIndicators();
-    window.aquamuseAnalytics?.addToCart(item);
+    if (!editingCartId) window.aquamuseAnalytics?.addToCart(item);
     window.location.href = "korzina.html";
   };
 
@@ -3389,8 +3482,15 @@ if (productModal) {
     window.aquamuseAnalytics?.goal("whatsapp_click", { placement: "product" });
     window.location.href = getProductWhatsappUrl(currentProduct, currentSelectedSize);
   });
-  document.addEventListener("aquamuse:open-product", (event) => {
-    openProduct(findProductByCode(event.detail?.productCode), event.detail?.opener);
+  document.addEventListener("aquamuse:open-product", async (event) => {
+    const { productCode, opener } = event.detail;
+    const catalog = await catalogReady;
+    if (!opener.isConnected || !productModal.hidden) return;
+    if (!catalog?.[productCode]) {
+      window.alert(catalog ? productUnavailableMessage : "Не удалось загрузить размеры. Обновите страницу.");
+      return;
+    }
+    openProduct(findProductByCode(productCode), opener);
   });
 
   window.addEventListener("popstate", (event) => {
@@ -3403,7 +3503,7 @@ if (productModal) {
     }
   });
 
-  loadCatalogSync();
+  const catalogReady = loadCatalogSync();
 
   productModal.addEventListener("click", (event) => {
     if (event.target.closest("[data-product-close]")) {
