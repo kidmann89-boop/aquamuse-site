@@ -1085,6 +1085,8 @@ h3 { margin-bottom: 10px; font-size: 20px; line-height: 1.2; }
   cursor: pointer;
 }
 
+.catalog-brand-filter select:focus { outline: none; }
+
 .catalog-brand-filter:focus-within,
 .size-filter-toggle:focus-visible {
   outline: 2px solid var(--wine);
