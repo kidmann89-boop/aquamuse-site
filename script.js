@@ -2055,8 +2055,8 @@ if (productModal) {
   };
   let productOpeners = document.querySelectorAll("[data-product-open]");
   const catalogFilterButtons = document.querySelectorAll("[data-catalog-filter]");
-  const catalogSizeSearch = document.querySelector("[data-catalog-size-search]");
-  const catalogSizeInput = document.querySelector("[data-catalog-size-input]");
+  const sizeToggle = document.querySelector(".size-filter-toggle");
+  const sizeDialog = document.querySelector("#catalog-sizes");
   const catalogBrandSelect = document.querySelector("[data-catalog-brand]");
   const productClose = productModal.querySelector(".product-modal-close");
   const productScroll = productModal.querySelector("[data-product-scroll]");
@@ -2083,7 +2083,6 @@ if (productModal) {
   let productBackPending = false;
   const catalogQuery = new URLSearchParams(window.location.search);
   const requestedCatalogCategory = catalogQuery.get("category") || "all";
-  const requestedCatalogSize = catalogQuery.get("size") || "";
   const requestedCatalogBrand = catalogQuery.get("brand") || "";
   const cleanCatalogBrand = (value) => String(value || "").normalize("NFKC").trim().replace(/\s+/g, " ");
   const normalizeCatalogBrand = (value) => cleanCatalogBrand(value).toLocaleLowerCase("ru");
@@ -2091,15 +2090,20 @@ if (productModal) {
   const productBrandKey = (product) => normalizeCatalogBrand(product?.brand) || unbrandedKey;
   let activeCatalogBrand = normalizeCatalogBrand(requestedCatalogBrand);
   let catalogBrands = new Map();
-  const normalizeCatalogSearchSize = (value) => String(value || "")
+  const normalizeSizeKey = (value) => String(value || "")
     .trim()
     .toUpperCase()
     .replace(/\s+/g, "")
     .replace(/\//g, "");
+  // Only merge look-alike characters for search. Preserve original SKU size and price keys.
+  const sizeLetters = { А: "A", В: "B", С: "C", Е: "E", Н: "H", К: "K", М: "M", О: "O", Р: "P", Т: "T", Х: "X" };
+  const normalizeCatalogSearchSize = value => normalizeSizeKey(value)
+    .replace(/[АВСЕНКМОРТХ]/g, char => sizeLetters[char]);
   let activeCatalogFilter = ["all", "byustgaltery", "trusy", "discounts", "new", "soon"].includes(requestedCatalogCategory)
     ? requestedCatalogCategory
     : "all";
-  let activeCatalogSize = normalizeCatalogSearchSize(requestedCatalogSize);
+  let activeSizes = new Set(catalogQuery.getAll("size").flatMap(value => value.split(","))
+    .map(normalizeCatalogSearchSize).filter(Boolean));
   let requestedProductCode = "";
   const catalogGrid = document.querySelector(".catalog-product-grid");
   const catalogStatus = document.querySelector("[data-catalog-status]");
@@ -2127,18 +2131,120 @@ if (productModal) {
     catalogGrid.appendChild(catalogEmpty);
   }
 
-  if (catalogSizeInput && activeCatalogSize) {
-    catalogSizeInput.value = activeCatalogSize;
-  }
-
-  const productHasCatalogSize = (product, size) => {
-    if (!size) {
-      return true;
+  const matchesCatalogContext = (opener, product) => {
+    if (!product || (activeCatalogBrand && productBrandKey(product) !== activeCatalogBrand)) return false;
+    switch (activeCatalogFilter) {
+      case "all": return true;
+      case "discounts": return product.discountPercent > 0;
+      case "new": return product.isNewArrival;
+      case "soon": return product.isComingSoon;
+      default: return (opener.dataset.productCategory || "byustgaltery") === activeCatalogFilter;
     }
-
-    const normalizedSize = normalizeSizeKey(size);
-    return product?.sizes?.some((item) => normalizeSizeKey(item) === normalizedSize);
   };
+
+  const matchesSizes = (product, sizes) =>
+    !sizes.size || product.sizes.some(size => sizes.has(normalizeCatalogSearchSize(size)));
+
+  const productCountText = count => {
+    const form = new Intl.PluralRules("ru").select(count);
+    return count + " " + ({one: "товар", few: "товара", many: "товаров"}[form] || "товаров");
+  };
+
+  const sizeGroups = choices => {
+    const bands = new Map();
+    const letters = ["XXXS", "XXS", "XS", "S", "M", "L", "XL", "XXL", "2XL", "XXXL", "3XL", "4XL", "5XL", "6XL"];
+    const alpha = [], numeric = [], other = [];
+    for (const size of choices) {
+      const bra = size.match(/^(\d{2,3})[A-Z]+$/);
+      if (letters.includes(size)) alpha.push(size);
+      else if (bra) {
+        if (!bands.has(bra[1])) bands.set(bra[1], []);
+        bands.get(bra[1]).push(size);
+      } else if (/^\d+$/.test(size)) numeric.push(size);
+      else other.push(size);
+    }
+    const groups = [];
+    if (bands.size) {
+      const rows = [...bands.keys()].sort((a, b) => a - b).map(band => bands.get(band).sort());
+      groups.push(["Обхват и чашка", rows]);
+    }
+    if (alpha.length) groups.push(["Буквенные размеры", [alpha.sort((a, b) => letters.indexOf(a) - letters.indexOf(b))]]);
+    if (numeric.length) groups.push(["Числовые размеры", [numeric.sort((a, b) => a - b)]]);
+    if (other.length) groups.push(["Другие размеры", [other.sort()]]);
+    return groups;
+  };
+
+  if (sizeDialog) {
+    const options = sizeDialog.querySelector(".size-options");
+    const apply = sizeDialog.querySelector("[data-sizes-apply]");
+    const clear = sizeDialog.querySelector("[data-sizes-clear]");
+    let draft;
+    let products;
+    const choices = new Set();
+
+    const preview = () => {
+      const count = products.filter(product => matchesSizes(product, draft)).length;
+      apply.textContent = "Показать " + productCountText(count);
+      apply.disabled = !count && draft.size > 0;
+      clear.disabled = !draft.size;
+      for (const button of options.querySelectorAll("button")) {
+        button.disabled = !choices.has(button.value) && !draft.has(button.value);
+        button.setAttribute("aria-pressed", String(draft.has(button.value)));
+      }
+    };
+
+    sizeToggle.addEventListener("click", () => {
+      draft = new Set(activeSizes);
+      products = [];
+      choices.clear();
+      productOpeners.forEach(opener => {
+        const product = catalogProducts[opener.dataset.productOpen];
+        if (!matchesCatalogContext(opener, product)) return;
+        products.push(product);
+        product.sizes.forEach(size => choices.add(normalizeCatalogSearchSize(size)));
+      });
+      const groups = sizeGroups(choices);
+      const missing = [...draft].filter(size => !choices.has(size));
+      if (missing.length) groups.unshift(["Нет в текущей подборке", [missing]]);
+      options.replaceChildren();
+      for (const [name, rows] of groups) {
+        const group = document.createElement("fieldset");
+        const title = document.createElement("legend");
+        title.textContent = name;
+        group.append(title);
+        for (const sizes of rows) {
+          const row = document.createElement("div");
+          for (const size of sizes) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = button.value = size;
+            button.addEventListener("click", () => {
+              if (!draft.delete(size)) draft.add(size);
+              preview();
+            });
+            row.append(button);
+          }
+          group.append(row);
+        }
+        options.append(group);
+      }
+      if (!choices.size) options.append("Нет доступных размеров. Попробуйте другой бренд или категорию.");
+      preview();
+      sizeDialog.showModal();
+      options.scrollTop = 0;
+    });
+    sizeDialog.querySelector("[data-sizes-close]").addEventListener("click", () => sizeDialog.close());
+    clear.addEventListener("click", () => {
+      draft.clear();
+      preview();
+    });
+    apply.addEventListener("click", () => {
+      activeSizes = draft;
+      sizeDialog.close();
+      applyCatalogFilter();
+      updateCatalogFilterUrl();
+    });
+  }
 
   const syncCatalogBrandOptions = () => {
     if (!catalogBrandSelect) return;
@@ -2168,7 +2274,7 @@ if (productModal) {
 
   const updateCatalogFilterUrl = () => {
     const url = new URL(window.location.href);
-    const filters = { category: activeCatalogFilter === "all" ? "" : activeCatalogFilter, brand: activeCatalogBrand, size: activeCatalogSize };
+    const filters = { category: activeCatalogFilter === "all" ? "" : activeCatalogFilter, brand: activeCatalogBrand, size: [...activeSizes].join(",") };
     Object.entries(filters).forEach(([key, value]) => {
       if (value) url.searchParams.set(key, value);
       else url.searchParams.delete(key);
@@ -2343,40 +2449,36 @@ if (productModal) {
 
     productOpeners.forEach((opener) => {
       const product = catalogProducts[opener.dataset.productOpen];
-      const category = opener.dataset.productCategory || "byustgaltery";
-      const matchesDiscount = activeCatalogFilter !== "discounts" || (product?.discountPercent || 0) > 0;
-      const matchesNewArrival = activeCatalogFilter !== "new" || Boolean(product?.isNewArrival);
-      const matchesComingSoon = activeCatalogFilter !== "soon" || Boolean(product?.isComingSoon);
-      const matchesCategory = ["all", "discounts", "new", "soon"].includes(activeCatalogFilter) || category === activeCatalogFilter;
-      const matchesSize = productHasCatalogSize(product, activeCatalogSize);
-      const matchesBrand = !activeCatalogBrand || productBrandKey(product) === activeCatalogBrand;
-      const isVisible = Boolean(product) && matchesCategory && matchesSize && matchesBrand && matchesDiscount && matchesNewArrival && matchesComingSoon;
+      const isVisible = matchesCatalogContext(opener, product) && matchesSizes(product, activeSizes);
       opener.hidden = !isVisible;
 
       if (isVisible) {
+        opener.querySelectorAll(".catalog-product-sizes span").forEach(badge => {
+          badge.classList.toggle("matches-filter", activeSizes.has(normalizeCatalogSearchSize(badge.textContent)));
+        });
         visibleCount += 1;
       }
     });
 
     const categoryLabel = { byustgaltery: "Бюстгальтеры", trusy: "Трусы", discounts: "Со скидкой", new: "Новое поступление", soon: comingSoonLabel }[activeCatalogFilter];
     const brandLabel = activeCatalogBrand ? catalogBrands.get(activeCatalogBrand) || cleanCatalogBrand(requestedCatalogBrand) || activeCatalogBrand : "";
-    const description = [brandLabel, categoryLabel, activeCatalogSize ? `Размер ${activeCatalogSize}` : ""].filter(Boolean);
-    const mod10 = visibleCount % 10;
-    const mod100 = visibleCount % 100;
-    const noun = mod10 === 1 && mod100 !== 11 ? "товар" : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? "товара" : "товаров";
-    catalogSizeNoticeText.textContent = [`Найдено: ${visibleCount} ${noun}`, ...description].join(" · ");
-    catalogSizeReset.hidden = !activeCatalogBrand && !activeCatalogSize && activeCatalogFilter === "all";
+    const description = [brandLabel, categoryLabel].filter(Boolean);
+    if (sizeToggle) {
+      const names = [...activeSizes];
+      sizeToggle.querySelector("strong").textContent = names.length > 2 ? "Выбрано " + names.length : names.join(", ") || "Все размеры";
+      sizeToggle.classList.toggle("has-sizes", Boolean(names.length));
+      if (names.length > 2) description.push(names.join(", "));
+    }
+    catalogSizeNoticeText.textContent = ["Найдено: " + productCountText(visibleCount), ...description].join(" · ");
+    catalogSizeReset.hidden = !activeCatalogBrand && !activeSizes.size && activeCatalogFilter === "all";
     catalogEmpty.hidden = visibleCount > 0;
   };
 
   catalogSizeReset.addEventListener("click", () => {
-    activeCatalogSize = "";
+    activeSizes.clear();
     activeCatalogFilter = "all";
     activeCatalogBrand = "";
     if (catalogBrandSelect) catalogBrandSelect.value = "";
-    if (catalogSizeInput) {
-      catalogSizeInput.value = "";
-    }
     syncCatalogFilterButtons();
     applyCatalogFilter();
     updateCatalogFilterUrl();
@@ -2387,17 +2489,6 @@ if (productModal) {
     applyCatalogFilter();
     updateCatalogFilterUrl();
   });
-
-  if (catalogSizeSearch) {
-    catalogSizeSearch.addEventListener("submit", (event) => {
-      event.preventDefault();
-      const nextSize = normalizeCatalogSearchSize(catalogSizeInput?.value || "");
-
-      activeCatalogSize = nextSize;
-      applyCatalogFilter();
-      updateCatalogFilterUrl();
-    });
-  }
 
   catalogFilterButtons.forEach((button) => {
     button.addEventListener("click", () => {
@@ -2468,11 +2559,6 @@ if (productModal) {
     return index >= 0 ? index : fallbackIndex;
   };
 
-  const normalizeSizeKey = (value) => String(value || "")
-    .trim()
-    .toUpperCase()
-    .replace(/\s+/g, "")
-    .replace(/\//g, "");
 
   const normalizePriceText = (value) => {
     const text = String(value || "").trim();
@@ -3301,12 +3387,13 @@ if (productModal) {
         setProductPriceForSize(product, size);
       }
     });
-    const preferred = editingCartId ? source.cartSize : activeCatalogSize;
     const buttons = [...productSizes.querySelectorAll("[data-product-size]")];
-    const match = buttons.length === 1 ? buttons[0] : buttons.find(button =>
-      preferred && normalizeSizeKey(button.dataset.productSize) === normalizeSizeKey(preferred)
-    );
-    match?.click();
+    const matches = buttons.filter(button => editingCartId
+      ? button.dataset.productSize === source.cartSize
+      : activeSizes.has(normalizeCatalogSearchSize(button.dataset.productSize)));
+    // Two selected sizes may both fit this item. Leave the purchase choice to the customer.
+    if (buttons.length === 1) buttons[0].click();
+    else if (matches.length === 1) matches[0].click();
   };
 
   const setActiveThumb = (button) => {
