@@ -6,7 +6,7 @@ const instagramUrl = "https://www.instagram.com/aquamuse.kg?igsh=Z3l3c3MxdXA5Ynk
 const CATALOG_SYNC_URL =
   "https://admin.aquamuse.store/api/catalog-sync";
 const ORDER_AVAILABILITY_URL = new URL("order-availability", CATALOG_SYNC_URL).href;
-const productUnavailableMessage = "Товар не доступен для заказа";
+const productUnavailableMessage = "Этот товар сейчас недоступен для заказа.";
 const CART_STORAGE_KEY = "aquamuseCart";
 const HOME_CATALOG_MEDIA = {
   "AQ1": "assets/catalog-ambra-model.jpg",
@@ -117,7 +117,7 @@ if (toggle && nav) {
 
 document.querySelectorAll(".header-cta").forEach((link) => {
   link.href = whatsappUrl;
-  link.textContent = "Записаться на индивидуальный подбор";
+  link.textContent = "Записаться на бра-фиттинг";
 
   if (!link.nextElementSibling?.classList.contains("header-social")) {
     const instagram = document.createElement("a");
@@ -570,7 +570,7 @@ const createHomeFeaturedCard = (product, category) => {
     imageWrap.dataset.discountLabel = `-${product.discountPercent}%`;
   }
   if (product.isNewArrival) {
-    imageWrap.dataset.newArrivalLabel = "NEW";
+    imageWrap.dataset.newArrivalLabel = "Новинка";
   }
 
   const showPlaceholder = () => {
@@ -680,14 +680,14 @@ const initDiscountAlert = () => {
       if (discountCount) {
         items.push({
           href: "catalog.html?category=discounts#catalog-list",
-          label: "Товары со скидками"
+          label: "Скидки"
         });
       }
 
       if (hasNewArrivals) {
         items.push({
           href: "catalog.html?category=new#catalog-list",
-          label: "Новое поступление"
+          label: "Новинки"
         });
       }
 
@@ -743,7 +743,7 @@ const canOrderProducts = async (productCodes, isComingSoon = false) => {
     if (canOrder !== false) throw new Error("Invalid availability response");
     window.alert(productUnavailableMessage);
   } catch {
-    window.alert("Не удалось проверить доступность товара. Попробуй ещё раз.");
+    window.alert("Не удалось проверить наличие товара. Попробуйте ещё раз.");
   }
   return false;
 };
@@ -792,7 +792,7 @@ const initCartPage = (ready, findProduct, selection) => {
     const totalText = totals.min && items.every(item => getCartItemPriceRange(item).min)
       ? totals.min === totals.max
         ? formatCartMoney(totals.min)
-        : `${formatCartMoney(totals.min).replace(/\s+\S+$/, "")} - ${formatCartMoney(totals.max)}`
+        : `${formatCartMoney(totals.min).replace(/\s+\S+$/, "")}–${formatCartMoney(totals.max)}`
       : "\u0441\u0443\u043c\u043c\u0430 \u0443\u0442\u043e\u0447\u043d\u044f\u0435\u0442\u0441\u044f";
 
     return { totalText };
@@ -920,7 +920,7 @@ const initCartPage = (ready, findProduct, selection) => {
     if (missingSize !== -1) {
       const select = list.querySelectorAll("select")[missingSize];
       if (select.disabled) {
-        window.alert("Товар недоступен. Удалите его из корзины или уточните наличие.");
+        window.alert("Этого товара сейчас нет в наличии. Уберите его из корзины или уточните наличие в WhatsApp.");
       } else {
         select.focus();
         select.reportValidity();
@@ -933,12 +933,11 @@ const initCartPage = (ready, findProduct, selection) => {
     if (!canOrder || JSON.stringify(items) !== JSON.stringify(readCartItems())) return;
 
     const lines = items.map((item, index) => {
-      const sizeText = item.size ? `, \u0440\u0430\u0437\u043c\u0435\u0440 "${item.size}"` : "";
-      const priceText = item.price ? `, \u043f\u043e \u0446\u0435\u043d\u0435 "${item.price}"` : "";
-      const discountText = item.discountPercent ? `, \u0441\u043a\u0438\u0434\u043a\u0430 -${item.discountPercent}%` : "";
-      return `${index + 1}. "${item.title || "\u0422\u043e\u0432\u0430\u0440"}"${sizeText}${priceText}${discountText}`;
+      const price = item.price ? " — " + item.price : "";
+      const discount = item.discountPercent ? " (скидка " + item.discountPercent + "%)" : "";
+      return (index + 1) + ". «" + (item.title || "Товар") + "», размер " + item.size + price + discount;
     });
-    const text = `\u042f \u0431\u044b \u0445\u043e\u0442\u0435\u043b\u0430 \u0437\u0430\u043a\u0430\u0437\u0430\u0442\u044c:\n${lines.join("\n")}\n\n\u0418\u0442\u043e\u0433: ${getCartSummary(items).totalText}`;
+    const text = "Здравствуйте! Хочу оформить заказ.\n" + lines.join("\n") + "\n\nИтого — " + getCartSummary(items).totalText;
     window.aquamuseAnalytics?.goal("whatsapp_click", { placement: "cart" });
     window.location.href = `https://wa.me/996550333087?text=${encodeURIComponent(text)}`;
   });
@@ -1123,8 +1122,8 @@ if (sizeCalculator) {
     const calculated = calculateBraSize(bandCm, bustCm);
     panel.hidden = false;
 
-    result.textContent = `Твой стартовый размер — ${calculated.euSize}`;
-    ukResult.textContent = `В британской сетке — ${calculated.ukSize}`;
+    result.textContent = `Ваш размер (EU) — ${calculated.euSize}`;
+    ukResult.textContent = `Размер в системе UK — ${calculated.ukSize}`;
     const sisterSize = calculated.sisterSize;
     sisterNote.hidden = !sisterSize;
     sisterResult.textContent = sisterSize ? `${sisterSize.euSize} (UK ${sisterSize.ukSize})` : "";
@@ -2571,7 +2570,7 @@ if (productModal) {
       }
     });
 
-    const categoryLabel = { byustgaltery: "Бюстгальтеры", trusy: "Трусы", discounts: "Со скидкой", new: "Новое поступление", soon: comingSoonLabel }[activeCatalogFilter];
+    const categoryLabel = { byustgaltery: "Бюстгальтеры", trusy: "Трусы", discounts: "Скидки", new: "Новинки", soon: comingSoonLabel }[activeCatalogFilter];
     const brandLabel = activeCatalogBrand ? catalogBrands.get(activeCatalogBrand) || cleanCatalogBrand(requestedCatalogBrand) || activeCatalogBrand : "";
     const description = [brandLabel, categoryLabel].filter(Boolean);
     if (sizeToggle) {
@@ -2991,10 +2990,9 @@ if (productModal) {
   };
 
   const getProductWhatsappUrl = (product, selectedSize) => {
-    const sizeText = selectedSize ? ', \u0440\u0430\u0437\u043c\u0435\u0440 "' + selectedSize + '"' : "";
     const price = getProductOrderPriceText(product, selectedSize);
-    const priceText = price ? ', \u043f\u043e \u0446\u0435\u043d\u0435 "' + price + '"' : "";
-    const text = '\u042f \u0431\u044b \u0445\u043e\u0442\u0435\u043b\u0430 \u0437\u0430\u043a\u0430\u0437\u0430\u0442\u044c "' + product.title + '"' + sizeText + priceText + '.';
+    const text = "Здравствуйте! Хочу заказать «" + product.title + "», размер " + selectedSize
+      + (price ? " — " + price : "") + ".";
 
     return 'https://wa.me/996550333087?text=' + encodeURIComponent(text);
   };
@@ -3259,7 +3257,7 @@ if (productModal) {
     }
     if (productMedia) {
       if (product.isNewArrival) {
-        productMedia.dataset.newArrivalLabel = "NEW";
+        productMedia.dataset.newArrivalLabel = "Новинка";
       } else {
         delete productMedia.dataset.newArrivalLabel;
       }
@@ -3445,7 +3443,7 @@ if (productModal) {
     } catch (error) {
       console.warn("Catalog sync unavailable", error);
       if (catalogStatus) {
-        catalogStatus.querySelector("strong").textContent = "Не удалось загрузить каталог.";
+        catalogStatus.querySelector("strong").textContent = favoritesGrid ? "Не удалось загрузить избранное." : "Не удалось загрузить каталог.";
         const retry = catalogStatus.querySelector("button");
         retry.hidden = false;
         retry.addEventListener("click", () => window.location.reload());
@@ -3537,7 +3535,7 @@ if (productModal) {
     productCart.hidden = productWhatsapp.hidden = !sizes.length;
     sizeLabel.textContent = sizes.length ? "Выберите размер" : "Наличие";
     sizeConsult.href = "https://wa.me/996550333087?text=" + encodeURIComponent(
-      "Здравствуйте! Помогите уточнить размер и наличие модели " + product.title + " (" + code + ")."
+      "Здравствуйте! Подскажите, пожалуйста, какие размеры модели «" + product.title + "» (" + code + ") есть в наличии?"
     );
     sizeStatus.textContent = "";
     productSizes.classList.remove("needs-size");
@@ -3726,7 +3724,7 @@ if (productModal) {
   const checkCurrentProduct = async (button, product) => {
     if (!currentSelectedSize) {
       productSizes.classList.add("needs-size");
-      sizeStatus.textContent = "Сначала выберите размер.";
+      sizeStatus.textContent = "Выберите размер, чтобы продолжить.";
       productSizes.querySelector("button")?.focus({ preventScroll: true });
       productSizes.closest(".size-picker").scrollIntoView({ block: "center", behavior: "instant" });
       return false;

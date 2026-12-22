@@ -2834,6 +2834,12 @@ body.modal-open .sticky-whatsapp { display: none; }
   .page-cover-actions { display: grid; grid-template-columns: 1fr; gap: 10px; width: 100%; }
   .page-cover-actions .button { width: 100%; }
   .hero .hero-stats, .page-cover .hero-stats { display: none; }
+  .size-calculator { grid-template-columns: minmax(0, 1fr); }
+  .calculator-card, .calculator-result {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+    overflow-wrap: anywhere;
+  }
   .section, .page-title, .page-hero, .fit-guide-hero {
     width: 100%;
     padding-left: 18px;
