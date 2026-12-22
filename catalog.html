@@ -7,8 +7,8 @@
   <meta name="description" content="Каталог женского белья Aquamuse в Бишкеке. Бюстгальтеры и комплекты с подбором размера, посадки и наличия в салоне.">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://admin.aquamuse.store">
-  <link rel="stylesheet" href="styles.css?v=20261221-brand1">
-  <script defer fetchpriority="high" src="script.js?v=20261221-sizes1"></script>
+  <link rel="stylesheet" href="styles.css?v=20261222-sort1">
+  <script defer fetchpriority="high" src="script.js?v=20261222-sort1"></script>
   <script defer src="analytics.js?v=3"></script>
 </head>
 <body>
@@ -63,6 +63,21 @@
             <button type="button" class="button primary" data-sizes-apply aria-live="polite"></button>
           </div>
         </dialog>
+      </div>
+
+      <div class="catalog-size-filter" hidden>
+        <label class="catalog-sort">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 17V3M2.5 6.5 6 3l3.5 3.5M14 3v14m-3.5-3.5L14 17l3.5-3.5"/>
+          </svg>
+          <select data-catalog-sort aria-label="Сортировка товаров">
+            <option value="recommended">Рекомендуемые</option>
+            <option value="new">Сначала новинки</option>
+            <option value="price-asc">Сначала дешевле</option>
+            <option value="price-desc">Сначала дороже</option>
+            <option value="discount">Сначала со скидкой</option>
+          </select>
+        </label>
       </div>
 
       <div class="catalog-product-grid" hidden>

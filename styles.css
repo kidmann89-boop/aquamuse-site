@@ -1229,6 +1229,38 @@ body:has(#catalog-sizes[open]) { overflow: hidden; }
   font-weight: 700;
 }
 
+.catalog-sort {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  order: 1;
+  margin-left: auto;
+  color: var(--wine);
+  font-size: 15px;
+  font-weight: 600;
+}
+.catalog-sort select {
+  width: auto;
+  padding: 0;
+  min-height: 42px;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.catalog-sort select:focus { outline: none; }
+.catalog-sort:focus-within {
+  outline: 2px solid var(--wine);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+@media (max-width: 720px) {
+  .catalog-size-filter { gap: 4px 8px; font-size: 14px; margin-bottom: 14px; }
+  .catalog-size-filter button { order: 2; }
+  .catalog-sort { font-size: 14px; gap: 4px; }
+}
+
 .catalog-size-filter button {
   min-height: 34px;
   padding: 7px 13px;

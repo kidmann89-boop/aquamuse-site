@@ -2108,11 +2108,16 @@ if (productModal) {
   const catalogGrid = document.querySelector(".catalog-product-grid");
   const catalogStatus = document.querySelector("[data-catalog-status]");
   const catalogToolbar = document.querySelector(".catalog-toolbar");
-  const catalogSizeNotice = document.createElement("div");
+  const catalogSort = document.querySelector("[data-catalog-sort]");
+  if (catalogSort) {
+    const requestedSort = catalogQuery.get("sort");
+    catalogSort.value = [...catalogSort.options].some(option => option.value === requestedSort)
+      ? requestedSort : "recommended";
+  }
+  const catalogSizeNotice = document.querySelector(".catalog-size-filter") || document.createElement("div");
   const catalogSizeNoticeText = document.createElement("span");
   const catalogSizeReset = document.createElement("button");
   catalogSizeNotice.hidden = true;
-  catalogSizeNotice.className = "catalog-size-filter";
   catalogSizeNoticeText.setAttribute("role", "status");
   catalogSizeNoticeText.setAttribute("aria-live", "polite");
   catalogSizeNoticeText.setAttribute("aria-atomic", "true");
@@ -2120,14 +2125,13 @@ if (productModal) {
   catalogSizeReset.type = "button";
   catalogSizeReset.textContent = "Сбросить фильтры";
   catalogSizeReset.hidden = true;
-  catalogSizeNotice.append(catalogSizeNoticeText, catalogSizeReset);
+  catalogSizeNotice.prepend(catalogSizeNoticeText, catalogSizeReset);
   const catalogEmpty = document.createElement("div");
   catalogEmpty.className = "catalog-empty";
   catalogEmpty.hidden = true;
   catalogEmpty.innerHTML = "<strong>Подходящих товаров пока нет</strong><p>Попробуйте другой бренд, категорию или размер.</p>";
 
   if (catalogGrid) {
-    catalogGrid.insertAdjacentElement("beforebegin", catalogSizeNotice);
     catalogGrid.appendChild(catalogEmpty);
   }
 
@@ -2274,7 +2278,8 @@ if (productModal) {
 
   const updateCatalogFilterUrl = () => {
     const url = new URL(window.location.href);
-    const filters = { category: activeCatalogFilter === "all" ? "" : activeCatalogFilter, brand: activeCatalogBrand, size: [...activeSizes].join(",") };
+    const filters = { category: activeCatalogFilter === "all" ? "" : activeCatalogFilter, brand: activeCatalogBrand, size: [...activeSizes].join(","),
+      sort: catalogSort?.value === "recommended" ? "" : catalogSort?.value };
     Object.entries(filters).forEach(([key, value]) => {
       if (value) url.searchParams.set(key, value);
       else url.searchParams.delete(key);
@@ -2426,8 +2431,28 @@ if (productModal) {
   };
 
   let catalogDisplayRanks = new Map();
+  // Lower scores appear first. Unknown prices stay last in both directions.
+  const catalogSortScore = (product, mode) => {
+    if (!product || mode === "recommended") return 0;
+    if (mode === "new") return product.isNewArrival ? -1 : 0;
+
+    const sizes = product.sizes.filter(size => !activeSizes.size || activeSizes.has(normalizeCatalogSearchSize(size)));
+    if (mode === "discount") {
+      return sizes.length
+        ? -Math.max(...sizes.map(size => getSizeDiscountPercent(product, size)))
+        : -(product.discountPercent || 0);
+    }
+
+    const prices = sizes.length && Object.keys(product.sizePrices || {}).length
+      ? sizes.flatMap(size => getPriceNumbers(getProductOrderPriceText(product, size)))
+      : getPriceNumbers(getProductOrderPriceText(product));
+    if (!prices.length) return Infinity;
+    return mode === "price-desc" ? -Math.max(...prices) : Math.min(...prices);
+  };
+
   const sortCatalogCards = () => {
     if (!catalogGrid) return;
+    const mode = catalogSort.value;
     const aqNumber = (card) => {
       const code = card.dataset.productCode || catalogProducts[card.dataset.productOpen]?.productCode || "";
       const match = String(code).match(/^AQ(\d+(?:\.\d+)?)$/i);
@@ -2435,12 +2460,14 @@ if (productModal) {
     };
     [...productOpeners]
       .filter((card) => card.parentElement === catalogGrid)
-      .sort((left, right) => {
-        const leftRank = catalogDisplayRanks.get(left.dataset.productCode) ?? Infinity;
-        const rightRank = catalogDisplayRanks.get(right.dataset.productCode) ?? Infinity;
-        return (leftRank - rightRank) || (aqNumber(right) - aqNumber(left));
-      })
-      .forEach((card) => catalogGrid.insertBefore(card, catalogEmpty));
+      .map(card => ({
+        card,
+        score: catalogSortScore(catalogProducts[card.dataset.productOpen], mode),
+        rank: catalogDisplayRanks.get(card.dataset.productCode) ?? Infinity,
+        number: aqNumber(card)
+      }))
+      .sort((a, b) => (a.score - b.score) || (a.rank - b.rank) || (b.number - a.number))
+      .forEach(({ card }) => catalogGrid.insertBefore(card, catalogEmpty));
   };
 
   const applyCatalogFilter = () => {
@@ -2473,6 +2500,11 @@ if (productModal) {
     catalogSizeReset.hidden = !activeCatalogBrand && !activeSizes.size && activeCatalogFilter === "all";
     catalogEmpty.hidden = visibleCount > 0;
   };
+
+  catalogSort?.addEventListener("change", () => {
+    sortCatalogCards();
+    updateCatalogFilterUrl();
+  });
 
   catalogSizeReset.addEventListener("click", () => {
     activeSizes.clear();
