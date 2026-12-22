@@ -162,6 +162,86 @@ document.querySelectorAll(".header-social").forEach((social) => {
 
 updateCartIndicators();
 
+const favoritesKey = "aquamuseFavorites";
+const heartIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 4.1 13C-2.1 6.9 6.6-.4 12 6.1 17.4-.4 26.1 6.9 19.9 13Z"/></svg>';
+
+const readFavorites = () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(favoritesKey) || "[]");
+    return new Set(Array.isArray(saved) ? saved.filter(code => typeof code === "string" && /^AQ\d+$/.test(code)) : []);
+  } catch {
+    return new Set();
+  }
+};
+let favorites = readFavorites();
+
+const favoriteLink = document.createElement("a");
+favoriteLink.href = "izbrannoe.html";
+favoriteLink.className = "header-favorites";
+favoriteLink.innerHTML = heartIcon + '<span class="header-cart-count"></span>';
+const headerCart = document.querySelector(".header-cart");
+if (headerCart) {
+  const actions = document.createElement("div");
+  actions.className = "header-shopping";
+  headerCart.before(actions);
+  actions.append(favoriteLink, headerCart);
+}
+
+const updateFavoriteButton = button => {
+  const saved = favorites.has(button.dataset.favoriteCode);
+  const label = saved ? "Убрать из избранного" : "Добавить в избранное";
+  button.setAttribute("aria-pressed", String(saved));
+  button.title = label;
+  button.setAttribute("aria-label", label + " — " + button.dataset.favoriteTitle);
+};
+
+const makeFavoriteButton = (code, title) => {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "favorite-toggle";
+  button.innerHTML = heartIcon;
+  button.dataset.favoriteCode = code;
+  button.dataset.favoriteTitle = title || code;
+  updateFavoriteButton(button);
+  return button;
+};
+
+// Keep the opener and the heart as sibling controls for keyboard and touch users.
+const favoriteTile = (card, code, title) => {
+  const tile = document.createElement("div");
+  tile.className = "product-tile";
+  tile.append(card, makeFavoriteButton(code, title));
+  return tile;
+};
+
+const syncFavorites = () => {
+  favorites = readFavorites();
+  favoriteLink.setAttribute("aria-label", "Избранное (" + favorites.size + ")");
+  favoriteLink.classList.toggle("has-items", favorites.size > 0);
+  favoriteLink.querySelector("span").textContent = favorites.size;
+  document.querySelectorAll("[data-favorite-code]").forEach(updateFavoriteButton);
+  document.dispatchEvent(new Event("aquamuse:favorites"));
+};
+document.addEventListener("click", event => {
+  const button = event.target.closest("[data-favorite-code]");
+  if (!button) return;
+  const code = button.dataset.favoriteCode;
+  const next = readFavorites();
+  if (!next.delete(code)) next.add(code);
+  try {
+    localStorage.setItem(favoritesKey, JSON.stringify([...next]));
+  } catch {
+    window.alert("Не удалось сохранить избранное. Проверьте, разрешено ли хранение данных в браузере.");
+    return;
+  }
+  syncFavorites();
+});
+window.addEventListener("storage", event => {
+  if (event.key === favoritesKey || event.key === null) syncFavorites();
+});
+window.addEventListener("pageshow", syncFavorites);
+syncFavorites();
+
 const stickyWhatsapp = document.createElement("a");
 stickyWhatsapp.className = "sticky-whatsapp";
 stickyWhatsapp.href = "https://wa.me/996550333087?text=" + encodeURIComponent("Здравствуйте! Нужна консультация по белью.");
@@ -170,7 +250,7 @@ stickyWhatsapp.innerHTML = '<svg aria-hidden="true" width="28" height="28" viewB
 const catalogHeading = document.querySelector(".catalog-heading");
 if (catalogHeading) {
   catalogHeading.appendChild(stickyWhatsapp);
-} else if (!document.querySelector("[data-cart-whatsapp]")) {
+} else if (!document.querySelector("[data-cart-whatsapp], [data-favorites-grid]")) {
   document.body.appendChild(stickyWhatsapp);
   // Keep the floating control clear of in-page actions.
   const visibleActions = new Set();
@@ -515,7 +595,7 @@ const createHomeFeaturedCard = (product, category) => {
   if (product.isComingSoon) body.append(makeComingSoonBadge());
   body.append(price);
   card.append(imageWrap, body);
-  return card;
+  return favoriteTile(card, product.productCode, product.title);
 };
 
 const initHomeFeaturedCatalog = () => {
@@ -2105,7 +2185,8 @@ if (productModal) {
   let activeSizes = new Set(catalogQuery.getAll("size").flatMap(value => value.split(","))
     .map(normalizeCatalogSearchSize).filter(Boolean));
   let requestedProductCode = "";
-  const catalogGrid = document.querySelector(".catalog-product-grid");
+  const favoritesGrid = document.querySelector("[data-favorites-grid]");
+  const catalogGrid = document.querySelector(".catalog-product-grid:not([data-favorites-grid])");
   const catalogStatus = document.querySelector("[data-catalog-status]");
   const catalogToolbar = document.querySelector(".catalog-toolbar");
   const catalogSort = document.querySelector("[data-catalog-sort]");
@@ -2404,7 +2485,10 @@ if (productModal) {
       images
     };
 
-    if (!catalogGrid) return null;
+    if (catalogGrid) catalogGrid.appendChild(createCatalogCard(productId, productCode));
+  };
+
+  const createCatalogCard = (productId, productCode) => {
     const product = catalogProducts[productId];
     const card = document.createElement("button");
     card.className = "catalog-product-card";
@@ -2425,7 +2509,6 @@ if (productModal) {
       <span class="catalog-product-sizes" aria-label="Размеры в наличии"></span>
     `;
 
-    catalogGrid.appendChild(card);
     bindCatalogProductOpener(card);
     return card;
   };
@@ -2459,7 +2542,7 @@ if (productModal) {
       return match ? Number(match[1]) : -Infinity;
     };
     [...productOpeners]
-      .filter((card) => card.parentElement === catalogGrid)
+      .filter(card => catalogGrid.contains(card))
       .map(card => ({
         card,
         score: catalogSortScore(catalogProducts[card.dataset.productOpen], mode),
@@ -2467,7 +2550,7 @@ if (productModal) {
         number: aqNumber(card)
       }))
       .sort((a, b) => (a.score - b.score) || (a.rank - b.rank) || (b.number - a.number))
-      .forEach(({ card }) => catalogGrid.insertBefore(card, catalogEmpty));
+      .forEach(({ card }) => catalogGrid.insertBefore(card.closest(".product-tile") || card, catalogEmpty));
   };
 
   const applyCatalogFilter = () => {
@@ -2478,6 +2561,7 @@ if (productModal) {
       const product = catalogProducts[opener.dataset.productOpen];
       const isVisible = matchesCatalogContext(opener, product) && matchesSizes(product, activeSizes);
       opener.hidden = !isVisible;
+      if (opener.parentElement?.classList.contains("product-tile")) opener.parentElement.hidden = !isVisible;
 
       if (isVisible) {
         opener.querySelectorAll(".catalog-product-sizes span").forEach(badge => {
@@ -3136,6 +3220,95 @@ if (productModal) {
     return parseCatalogSyncPayload(JSON.parse(match[1]));
   };
 
+  const populateCatalogCard = (opener, product, productCode) => {
+    const cardTitle = opener.querySelector(".catalog-product-title");
+    setText(cardTitle, product.title);
+    opener.querySelector(".catalog-coming-soon-badge")?.remove();
+    if (product.isComingSoon) cardTitle?.after(makeComingSoonBadge());
+    opener.querySelector(".catalog-nursing-badge")?.remove();
+    if (cardTitle && nursingProductCodes.has(productCode)) {
+      const badge = document.createElement("span");
+      badge.className = "catalog-nursing-badge";
+      badge.textContent = "Для кормящих";
+      cardTitle.after(badge);
+    }
+    setText(opener.querySelector(".catalog-product-brand"), product.brand);
+    opener.dataset.productCategory = inferCatalogCategory(product);
+    const productMedia = opener.querySelector(".catalog-product-media");
+    const primaryImage = opener.querySelector(".catalog-product-photo-primary");
+    const hoverImage = opener.querySelector(".catalog-product-photo-hover");
+    if (primaryImage && product.images?.[0]) {
+      primaryImage.src = product.images[0].src;
+    }
+    if (hoverImage && product.images?.length) {
+      hoverImage.src = (product.images[1] || product.images[0]).src;
+    }
+    syncCatalogCardGallery(opener);
+    opener.classList.toggle("has-discount", product.discountPercent > 0);
+    opener.classList.toggle("has-new-arrival", product.isNewArrival);
+    if (product.discountPercent > 0) {
+      opener.dataset.discountLabel = `-${product.discountPercent}%`;
+      if (productMedia) {
+        productMedia.dataset.discountLabel = `-${product.discountPercent}%`;
+      }
+    } else {
+      delete opener.dataset.discountLabel;
+      if (productMedia) {
+        delete productMedia.dataset.discountLabel;
+      }
+    }
+    if (productMedia) {
+      if (product.isNewArrival) {
+        productMedia.dataset.newArrivalLabel = "NEW";
+      } else {
+        delete productMedia.dataset.newArrivalLabel;
+      }
+    }
+    renderProductPrice(opener.querySelector(".catalog-product-price"), product);
+    renderSizeBadges(opener.querySelector(".catalog-product-sizes"), product.sizes, product.sizeText, {
+      getDiscountPercent: (size) => getSizeDiscountPercent(product, size)
+    });
+  };
+
+  const initFavoritesPage = catalogSync => {
+    const unavailable = document.querySelector("[data-unavailable-list]");
+    const empty = document.querySelector("[data-favorites-empty]");
+    const ids = new Map(Object.entries(catalogProducts).map(([id, product]) => [
+      normalizeProductCode(product.productCode || product.sku), id
+    ]));
+    const render = () => {
+      const existing = new Map([...favoritesGrid.children].map(tile => [tile.querySelector("[data-favorite-code]").dataset.favoriteCode, tile]));
+      const tiles = [];
+      unavailable.replaceChildren();
+      for (const code of [...favorites].reverse()) {
+        const id = ids.get(code);
+        if (!id || !catalogSync[code]) {
+          const row = document.createElement("p");
+          row.className = "unavailable-favorite";
+          row.append(code + " · Сейчас нет в каталоге", makeFavoriteButton(code, code));
+          unavailable.append(row);
+          continue;
+        }
+        if (existing.has(code)) {
+          tiles.push(existing.get(code));
+          continue;
+        }
+        const card = createCatalogCard(id, code);
+        populateCatalogCard(card, catalogProducts[id], code);
+        tiles.push(favoriteTile(card, code, catalogProducts[id].title));
+      }
+      favoritesGrid.replaceChildren(...tiles);
+      refreshProductOpeners();
+      document.querySelector("[data-favorite-total]").textContent = favorites.size ? "(" + favorites.size + ")" : "";
+      empty.hidden = Boolean(favorites.size);
+      favoritesGrid.hidden = !tiles.length;
+      document.querySelector(".favorites-caption").hidden = !favorites.size;
+      document.querySelector(".favorites-heading a").hidden = !favorites.size;
+    };
+    render();
+    document.addEventListener("aquamuse:favorites", render);
+  };
+
   const applyCatalogSync = (catalogSync) => {
     Object.entries(catalogSync).forEach(([productCode, syncedProduct]) => {
       if (!findProductByCode(productCode)) {
@@ -3228,53 +3401,8 @@ if (productModal) {
       product.sizeText = product.sizes.length ? "" : "уточнить наличие";
       product.whatsappText = buildProductMessage(product);
 
-      const cardTitle = opener.querySelector(".catalog-product-title");
-      setText(cardTitle, product.title);
-      opener.querySelector(".catalog-coming-soon-badge")?.remove();
-      if (product.isComingSoon) cardTitle?.after(makeComingSoonBadge());
-      opener.querySelector(".catalog-nursing-badge")?.remove();
-      if (cardTitle && nursingProductCodes.has(productCode)) {
-        const badge = document.createElement("span");
-        badge.className = "catalog-nursing-badge";
-        badge.textContent = "Для кормящих";
-        cardTitle.after(badge);
-      }
-      setText(opener.querySelector(".catalog-product-brand"), product.brand);
-      opener.dataset.productCategory = inferCatalogCategory(product);
-      const productMedia = opener.querySelector(".catalog-product-media");
-      const primaryImage = opener.querySelector(".catalog-product-photo-primary");
-      const hoverImage = opener.querySelector(".catalog-product-photo-hover");
-      if (primaryImage && product.images?.[0]) {
-        primaryImage.src = product.images[0].src;
-      }
-      if (hoverImage && product.images?.length) {
-        hoverImage.src = (product.images[1] || product.images[0]).src;
-      }
-      syncCatalogCardGallery(opener);
-      opener.classList.toggle("has-discount", product.discountPercent > 0);
-      opener.classList.toggle("has-new-arrival", product.isNewArrival);
-      if (product.discountPercent > 0) {
-        opener.dataset.discountLabel = `-${product.discountPercent}%`;
-        if (productMedia) {
-          productMedia.dataset.discountLabel = `-${product.discountPercent}%`;
-        }
-      } else {
-        delete opener.dataset.discountLabel;
-        if (productMedia) {
-          delete productMedia.dataset.discountLabel;
-        }
-      }
-      if (productMedia) {
-        if (product.isNewArrival) {
-          productMedia.dataset.newArrivalLabel = "NEW";
-        } else {
-          delete productMedia.dataset.newArrivalLabel;
-        }
-      }
-      renderProductPrice(opener.querySelector(".catalog-product-price"), product);
-      renderSizeBadges(opener.querySelector(".catalog-product-sizes"), product.sizes, product.sizeText, {
-        getDiscountPercent: (size) => getSizeDiscountPercent(product, size)
-      });
+      populateCatalogCard(opener, product, productCode);
+      if (catalogGrid) catalogGrid.insertBefore(favoriteTile(opener, productCode, product.title), catalogEmpty);
     });
 
     const hasDiscounts = Object.values(catalogProducts).some((product) => (product.discountPercent || 0) > 0);
@@ -3308,8 +3436,12 @@ if (productModal) {
       applyCatalogSync(catalogSync);
       const order = Array.isArray(catalogPayload.catalogOrder) ? catalogPayload.catalogOrder : [];
       catalogDisplayRanks = new Map(order.map((code, index) => [code, index]));
-      syncCatalogBrandOptions();
-      applyCatalogFilter();
+      if (favoritesGrid) {
+        initFavoritesPage(catalogSync);
+      } else {
+        syncCatalogBrandOptions();
+        applyCatalogFilter();
+      }
     } catch (error) {
       console.warn("Catalog sync unavailable", error);
       if (catalogStatus) {
@@ -3483,6 +3615,9 @@ if (productModal) {
 
     currentProduct = product;
     currentSelectedSize = "";
+    const favorite = makeFavoriteButton(normalizeProductCode(product.productCode || product.sku), product.title);
+    productModal.querySelector(".favorite-toggle")?.remove();
+    productClose.before(favorite);
 
     if (productMainImage && product.images[0]) {
       productMainImage.src = product.images[0].src;

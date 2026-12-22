@@ -2912,3 +2912,103 @@ body.modal-open .sticky-whatsapp { display: none; }
   body:has(.main-nav.open) > .sticky-whatsapp { display: none; }
 
 }
+
+.header-shopping {
+  grid-column: 4;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-self: end;
+  z-index: 2;
+}
+.header-favorites {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(110, 38, 54, .24);
+  border-radius: 6px;
+  color: var(--wine);
+  background: rgba(255, 250, 247, .9);
+}
+.header-favorites.has-items .header-cart-count { display: block; }
+.header-favorites:hover { border-color: var(--wine); }
+.header-favorites svg, .favorite-toggle svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+.product-tile { position: relative; min-width: 0; }
+.product-tile > .catalog-product-card { width: 100%; }
+.product-tile > .home-featured-card { height: 100%; }
+.favorite-toggle {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  background: rgba(255, 250, 247, .96);
+  color: var(--wine);
+  border: 1px solid rgba(110, 38, 54, .14);
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(39, 33, 31, .09);
+}
+.product-tile > .favorite-toggle, .product-modal-panel > .favorite-toggle {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  z-index: 3;
+}
+.product-modal-panel > .favorite-toggle { left: 14px; top: 14px; right: auto; width: 44px; height: 44px; }
+.favorite-toggle[aria-pressed="true"] svg { fill: currentColor; }
+.favorite-toggle:focus-visible, .header-favorites:focus-visible { outline: 2px solid var(--wine); outline-offset: 2px; }
+@media (hover: hover) {
+  .favorite-toggle:hover { border-color: var(--wine); background: white; }
+}
+.product-tile .home-featured-card-media::before,
+.product-tile .catalog-product-card.has-new-arrival .catalog-product-media::before {
+  left: 12px;
+  right: auto;
+}
+.product-tile .home-featured-card-media[data-discount-label]::before,
+.product-tile .catalog-product-card.has-new-arrival.has-discount .catalog-product-media::before { top: 52px; }
+.favorites-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+#favorites-title { margin: 0; font-size: clamp(32px, 4vw, 48px); }
+[data-favorite-total] { font-size: .68em; color: var(--wine); }
+.favorites-caption { margin: 10px 0 24px; color: var(--muted); max-width: 640px; }
+[data-favorites-empty] { text-align: center; padding: 50px 0; border-top: 1px solid var(--line); margin-top: 20px; }
+[data-favorites-empty] h2 { font-size: 28px; margin: 0; }
+[data-favorites-empty] p { color: var(--muted); margin: 12px 0 22px; }
+.unavailable-favorite { display: flex; align-items: center; gap: 14px; padding: 16px 0; border-top: 1px solid var(--line); }
+@media (min-width: 981px) and (max-width: 1279px) {
+  .site-header { padding-inline: 18px; gap: 8px; }
+  .site-header .header-cta { max-width: 212px; line-height: 1.25; white-space: normal; text-align: center; padding: 8px; }
+  .main-nav { gap: 12px; padding-right: 88px; font-size: 14px; }
+}
+@media (max-width: 980px) {
+  .header-shopping { grid-column: 3; gap: 6px; }
+  .product-modal-panel > .favorite-toggle { left: 10px; top: 10px; }
+}
+@media (max-width: 720px) {
+  .product-tile > .favorite-toggle { top: 6px; right: 6px; width: 36px; height: 36px; }
+  .product-tile > .favorite-toggle svg { width: 20px; height: 20px; }
+  .product-tile .home-featured-card-media::before,
+  .product-tile .home-featured-card-media::after,
+  .product-tile .catalog-product-card.has-new-arrival .catalog-product-media::before {
+    top: 6px; left: 6px; min-width: 0; padding: 4px 6px; font-size: 10px;
+  }
+  .product-tile .home-featured-card-media[data-discount-label]::before,
+  .product-tile .catalog-product-card.has-new-arrival.has-discount .catalog-product-media::before { top: 34px; }
+}
+@media (max-width: 365px) {
+  .site-header { padding-inline: 10px; gap: 4px; }
+  .site-header > .brand { width: 106px; }
+  .header-shopping > a { width: 40px; }
+}
