@@ -1894,6 +1894,16 @@ body.modal-open {
   margin-top: 18px;
   color: var(--muted);
 }
+.product-description + .product-service {
+  margin-top: 0;
+  border-top: 0;
+}
+.product-service strong { color: var(--ink); }
+.product-service a {
+  color: var(--wine);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .product-description summary {
   display: flex;
   justify-content: space-between;

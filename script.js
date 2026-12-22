@@ -2139,6 +2139,36 @@ if (productModal) {
   const catalogBrandSelect = document.querySelector("[data-catalog-brand]");
   const productClose = productModal.querySelector(".product-modal-close");
   const productScroll = productModal.querySelector("[data-product-scroll]");
+  // Use the same purchase information in the catalog, favorites and cart.
+  productModal.querySelector(".product-description").insertAdjacentHTML("afterend", `
+    <details class="product-description product-service">
+      <summary>Доставка и оплата</summary>
+      <p>Заказы оформляем в WhatsApp. В чате можно уточнить наличие товара, стоимость доставки и время получения.</p>
+      <p>По Бишкеку отправляем заказы через Яндекс Доставку после <strong>100% предоплаты</strong> за товар. Доставка оплачивается отдельно.</p>
+    </details>
+    <details class="product-description product-service">
+      <summary>Примерка в шоуруме</summary>
+      <p><strong>Craft Shop</strong> · 10:00–20:00<br>
+        <a href="https://2gis.kg/bishkek/firm/70000001047364576?m=74.615762%2C42.851601%2F18.51" target="_blank" rel="noopener">Бишкек, ул. Медерова, 44/1</a>
+      </p>
+      <p>Примерка обычно занимает 30–45 минут. Индивидуальный подбор белья без покупки стоит <strong>2&nbsp;000&nbsp;сом</strong>.</p>
+      <p>Перед визитом уточните, можно ли примерить эту модель и есть ли ваш размер.</p>
+      <p><a data-fitting-request target="_blank" rel="noopener">Записаться в WhatsApp</a></p>
+    </details>
+  `);
+  const productSections = productModal.querySelectorAll(".product-description");
+  const fittingRequest = productModal.querySelector("[data-fitting-request]");
+  productSections.forEach(section => {
+    section.addEventListener("toggle", () => {
+      if (!section.open || productModal.hidden) return;
+      const panel = productScroll.getBoundingClientRect();
+      const bounds = section.getBoundingClientRect();
+      if (bounds.bottom > panel.bottom) {
+        productScroll.scrollTop += Math.max(0, Math.min(bounds.bottom - panel.bottom, bounds.top - panel.top - 56));
+      }
+    });
+  });
+
   const productGalleryMain = productModal.querySelector("[data-product-zoom]");
   const productMainImage = productModal.querySelector("[data-product-main-image]");
   const productThumbsContainer = productModal.querySelector("[data-product-thumbs]");
@@ -3529,6 +3559,13 @@ if (productModal) {
     const fallback = product.isComingSoon ? comingSoonLabel : (product.sizeText || "уточнить");
     const sizes = product.isComingSoon ? [] : product.sizes;
     const code = normalizeProductCode(product.productCode || product.sku);
+    const updateFittingRequest = size => {
+      const model = "«" + product.title + "» (" + code + ")" + (size ? ", размер " + size : "");
+      fittingRequest.href = "https://wa.me/996550333087?text=" + encodeURIComponent(
+        "Здравствуйте! Хочу записаться на примерку. Подскажите, можно ли примерить модель " + model + "?"
+      );
+    };
+    updateFittingRequest("");
     const source = lastFocusedElement?.dataset;
     editingCartId = source?.cartProductCode === code ? source.cartItemId : "";
     productCart.textContent = editingCartId ? "Сохранить" : "В корзину";
@@ -3544,6 +3581,7 @@ if (productModal) {
       getDiscountPercent: (size) => getSizeDiscountPercent(product, size),
       onSelect: (size) => {
         currentSelectedSize = size;
+        updateFittingRequest(size);
         productSizes.classList.remove("needs-size");
         sizeStatus.textContent = "Выбран размер " + size;
         setProductPriceForSize(product, size);
@@ -3634,7 +3672,7 @@ if (productModal) {
     setText(productNote, product.note);
     renderProductSizes(product);
     renderProductThumbs(product);
-    productModal.querySelector(".product-description").open = false;
+    productSections.forEach(section => { section.open = false; });
     productScroll.scrollTop = 0;
   };
 
