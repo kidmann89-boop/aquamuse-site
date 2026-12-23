@@ -2510,7 +2510,7 @@ if (productModal) {
 
   const inferCatalogCategory = (product) => {
     const text = String(product?.title || "").toLowerCase();
-    return /\u0442\u0440\u0443\u0441|slip|brief|bikini/.test(text) ? "trusy" : "byustgaltery";
+    return /\u0442\u0440\u0443\u0441|стринг|slip|brief|bikini/.test(text) ? "trusy" : "byustgaltery";
   };
 
   const createDynamicCatalogProduct = (productCode, syncedProduct) => {

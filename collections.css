@@ -1,0 +1,33 @@
+.collection { width: min(1200px,92%); margin: 32px auto 64px; }
+.collection h1 { font: 400 clamp(30px,4vw,48px)/1.13 var(--display-font); margin: 24px 0 12px; overflow-wrap: anywhere; }
+.collection p { max-width: 70ch; margin: 0 0 18px; color: var(--muted); }
+.collection-tools { display: flex; align-items: center; gap: 12px 24px; flex-wrap: wrap; border-block: 1px solid var(--line); padding: 16px 0; font-size: 15px; }
+.collection-tools label { font-weight: bold; }
+.collection-tools select { background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 20px; padding: 10px; font: inherit; margin-left: 4px; }
+.collection-tools span { margin-left: auto; color: var(--wine); }
+.collection > nav:first-child a, .collection-tools a, .collection aside a { color: var(--wine); text-decoration: underline; text-underline-offset: 4px; }
+.collection ul { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); list-style: none; gap: 32px 18px; padding: 0; margin: 24px 0 42px; }
+.collection li a { display: block; text-align: center; overflow-wrap: anywhere; }
+.collection li img { aspect-ratio: 3/4; height: auto; object-fit: contain; border-radius: 10px; background: white; margin-bottom: 12px; }
+.collection li span { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+.collection li h2 { font: 400 16px/1.4 var(--body-font); margin: 6px 0; }
+.collection li strong { color: var(--wine); }
+.collection li small { display: block; color: var(--muted); margin-top: 6px; }
+.collection aside { background: var(--soft); border-radius: 12px; padding: 24px; }
+.collection aside p { margin: 4px 0 10px; }
+.group-links { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 32px; font-size: 15px; }
+.group-links div { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 6px 0; }
+.group-links strong { min-width: 94px; }
+.group-links a { color: var(--wine); overflow-wrap: anywhere; }
+.group-links a:hover, .collection li a:hover h2 { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 900px) {
+  .collection ul { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media (max-width: 650px) {
+  .collection { margin-top: 18px; }
+  .collection ul { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px 12px; margin-top: 16px; }
+  .collection li h2 { font-size: 14px; }
+  .collection-tools span, .group-links strong { width: 100%; }
+  .collection-tools { font-size: 14px; flex-wrap: wrap; }
+  .collection aside { padding: 16px; }
+}

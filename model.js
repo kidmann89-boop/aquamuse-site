@@ -85,6 +85,7 @@
   }
   const api = {escape, json, page, products, details, money, sizeLinks};
   if (typeof document === 'undefined') { module.exports = api; return; }
+  if (document.currentScript?.hasAttribute('data-collections')) { window.aquamuseModels = api; return; }
 
   const main = document.querySelector('[data-model]');
   const code = main.dataset.model;

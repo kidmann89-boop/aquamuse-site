@@ -61,3 +61,25 @@ test('Refresh live prices, remove sold offers and handle outages without accepti
     assert(nodes['#model-schema'].removed);
   }
 });
+
+const {collections,cards} = require('../collections.js');
+test('Collections follow admin order, group new brands and exclude depleted inventory',()=>{
+  const data=feed(row('70D',5000,{brend:'Новый'}),row('S',900,{name:'Стринги',brend:'НОВЫЙ'},1,'AQ85'),
+    row('75G',6000,{brend:'Hidden'},0,'AQ99'));
+  const groups=collections(products(data),['AQ85','AQ6','AQ99']);
+  const brands=groups.filter(g=>g.brand);
+  assert.equal(brands.length,1);
+  assert.deepEqual(brands[0].items.map(i=>i.code),['AQ85','AQ6']);
+  assert.deepEqual(groups.map(g=>g.items.length),[1,1,2]);
+  assert.equal(groups.find(g=>g.slug==='trusy').items[0].code,'AQ85');
+  assert.match(cards(brands[0].items,()=>'', '', new Set(['AQ6'])),/catalog.html\?product=AQ85/);
+});
+
+test('Cup selection keeps the matching prices without modifying the catalog',()=>{
+  const data=feed(row('70D',5000),row('75F',6500));
+  const items=products(data);
+  const selection=collections(items,data.catalogOrder).find(g=>g.slug==='chashki-f-g-h');
+  assert.deepEqual(selection.items[0].variants.map(v=>v.price),[6500]);
+  assert.equal(items.get('AQ6').variants.length,2);
+  assert.match(cards(selection.items,()=>'', '75F'),/product=AQ6&amp;size=75F/);
+});

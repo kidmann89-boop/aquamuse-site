@@ -45,7 +45,81 @@ function pageMeta(html,file) {
   return html.replace('</head>',()=> '  '+og+meta({title,summary,image,alt:title})+'\n</head>');
 }
 
-function render(item, photos) {
+const {collections,cards} = require('../collections.js');
+const collectionVersion = digest(read('collections.js')+read('collections.css')).slice(0,12);
+const groupUrl = g=>site+g.slug+'.html';
+
+function groupLinks(groups, current) {
+  const links = brands => groups.filter(g=>!!g.brand===brands && g!==current)
+    .map(g=>'<a href="'+groupUrl(g)+'">'+e(g.name)+'</a>').join(' ');
+  const row = (label,html)=>html?'<div><strong>'+label+'</strong>'+html+'</div>':'';
+  return '<nav class="group-links" aria-label="Разделы каталога">'+
+    row('Категории',links(false))+row('Бренды',links(true))+'</nav>';
+}
+
+function renderCollection(group, groups, photos, mediaVersion) {
+  const url = groupUrl(group);
+  const name = (group.brand?'Бельё ':'')+group.name;
+  const title = name+' в Бишкеке — цены и размеры | Aquamuse';
+  const image = photos.get(group.items[0].images[0])?.preview || site+'assets/hero-catalog.jpg';
+  const schema = {
+    '@context':'https://schema.org','@type':'CollectionPage',url,name,description:group.copy,
+    inLanguage:'ru',image,about:group.brand?{'@type':'Brand',name:group.name}:undefined,
+    breadcrumb:{'@type':'BreadcrumbList',itemListElement:[
+      ['Aquamuse',site],['Каталог белья',site+'catalog.html'],[name,url]
+    ].map(([name,item],i)=>({'@type':'ListItem',position:i+1,name,item}))},
+    mainEntity:{'@type':'ItemList',numberOfItems:group.items.length,
+      itemListElement:group.items.map((item,i)=>({'@type':'ListItem',position:i+1,url:page(item.code),name:item.name}))}
+  };
+  return `<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${e(title)}</title>
+  <meta name="description" content="${e(group.copy)}">
+  <link rel="canonical" href="${url}">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="${e(title)}">
+  <meta property="og:description" content="${e(group.copy)}">
+  <meta property="og:url" content="${url}">
+  <meta property="og:image" content="${e(image)}">
+  ${meta({title,summary:group.copy,image,alt:group.items[0].name,square:image.endsWith('-share.jpg')})}
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  ${template.match(/<link rel="stylesheet" href="styles\.css[^"]*">/)[0]}
+  <link rel="stylesheet" href="collections.css?v=${collectionVersion}">
+  <script type="application/ld+json" id="collection-schema">${json(schema)}</script>
+  <script defer src="photos.js?v=${mediaVersion}"></script>
+  ${scripts.join('\n  ')}
+  <script defer data-collections src="model.js?v=${version}"></script>
+  <script defer src="collections.js?v=${collectionVersion}"></script>
+</head>
+<body>
+  ${header}
+  <main class="collection" data-collection="${group.slug}">
+    <nav aria-label="Навигация"><a href="catalog.html">← Весь каталог</a></nav>
+    <h1>${e(name)} в Бишкеке</h1>
+    <p>${e(group.copy)}</p>
+    <div class="collection-tools">
+      <label>Размер <select disabled><option value="">Все размеры</option></select></label>
+      <a href="razmery.html">Узнать свой размер</a>
+      <span role="status">Найдено моделей — ${group.items.length}</span>
+    </div>
+    <ul>${cards(group.items,src=>photos.get(src)?.thumb)}</ul>
+    <aside><strong>Примерка в Aquamuse</strong>
+      <p>Бишкек, Craft Shop, ул. Медерова, 44/1 · 10:00–20:00</p>
+      <a href="kontakty.html">Контакты и запись</a> · <a href="podbor-byustgaltera-bishkek.html">Как проходит подбор</a>
+    </aside>
+    ${groupLinks(groups,group)}
+  </main>
+  ${footer}
+</body>
+</html>\n`;
+}
+
+function render(item, photos, groups) {
+  const parents = groups.filter(g=>(g.brand || ['byustgaltery','trusy'].includes(g.slug)) && g.items.includes(item))
+    .map(g=>'<a href="'+groupUrl(g)+'">'+e(g.name)+'</a>').join(' / ');
   const {code, name, brand, color, fit, images} = item;
   const {title, range, summary, schema} = details(item);
   const cover = photos.get(images[0]);
@@ -76,7 +150,7 @@ function render(item, photos) {
 <body>
   ${header}
   <main class="model" data-model="${code}" data-sources="${e(json(images))}">
-    <nav aria-label="Навигация по каталогу"><a href="catalog.html">← Каталог белья</a> / ${code}</nav>
+    <nav aria-label="Навигация по каталогу"><a href="catalog.html">← Каталог белья</a> / ${parents} / ${code}</nav>
     <article>
       <img data-photo src="${e(image)}" alt="${e(title)}" fetchpriority="high">
       <div>
@@ -114,10 +188,12 @@ async function download(url) {
 async function build() {
   const source = process.argv[2] ? read(process.argv[2]) :
     await download('https://admin.aquamuse.store/api/catalog-sync');
-  const items = products(JSON.parse(source));
+  const payload = JSON.parse(source);
+  const items = products(payload);
+  const groups = collections(items,payload.catalogOrder);
   if (!items.size) throw Error('Empty catalog, retain previous deployment');
   const models = [...items.values()].sort((a,b)=>a.code.localeCompare(b.code,'en',{numeric:true}));
-  const hash = digest(JSON.stringify(models));
+  const hash = digest(JSON.stringify([models,payload.catalogOrder]));
   const marker = '<!-- catalog ' + hash + ' -->';
   if (process.env.GITHUB_EVENT_NAME === 'schedule') {
     const live = await download(site + 'sitemap.xml');
@@ -144,7 +220,9 @@ async function build() {
     'window.aquamusePages = new Set('+json(models.map(i=>i.code))+');\n';
   const mediaVersion = digest(manifest+read('script.js')).slice(0,12);
   write('photos.js',manifest);
-  for (const item of models) write(item.code.toLowerCase()+'.html',render(item,photos));
+  for (const item of models) write(item.code.toLowerCase()+'.html',render(item,photos,groups));
+  for (const group of groups) write(group.slug+'.html',renderCollection(group,groups,photos,mediaVersion));
+  const collectionUrls = groups.map(g=>'  <url><loc>'+groupUrl(g)+'</loc></url>').join('\n');
   const urls = models.map(i=>{
     const images = [...new Set(i.images.map(src=>photos.get(src)?.full).filter(Boolean))];
     return '  <url><loc>'+page(i.code)+'</loc>'+images.map(url=>
@@ -152,7 +230,7 @@ async function build() {
   }).join('\n');
   const map = read('sitemap.xml').replace('<urlset ', '<urlset xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" ');
   if (!map.includes('</urlset>')) throw Error('Invalid sitemap template');
-  write('sitemap.xml',map.replace('</urlset>',urls+'\n'+(failures ? '<!-- retry photos -->' : marker)+'\n</urlset>'));
+  write('sitemap.xml',map.replace('</urlset>',urls+'\n'+collectionUrls+'\n'+(failures ? '<!-- retry photos -->' : marker)+'\n</urlset>'));
   const codes = models.map(i=>i.code);
   const canonical = read('catalog-canonical.js').replace('new Set([])', 'new Set('+json(codes)+')');
   if (!canonical.includes(json(codes))) throw Error('Missing canonical manifest');
@@ -161,8 +239,8 @@ async function build() {
   const directory = '<details class="models-index"><summary>Все модели по артикулам</summary><ul>'+links+'</ul></details>';
   if (!template.includes('<div class="catalog-help">')) throw Error('Missing directory anchor');
   write('catalog.html',template.replace('catalog-canonical.js','catalog-canonical.js?v='+hash.slice(0,12))
-    .replace('</head>','  <link rel="stylesheet" href="model.css?v='+version+'">\n</head>')
-    .replace('<div class="catalog-help">',()=>directory+'\n      <div class="catalog-help">'));
+    .replace('</head>','  <link rel="stylesheet" href="collections.css?v='+collectionVersion+'">\n  <link rel="stylesheet" href="model.css?v='+version+'">\n</head>')
+    .replace('<div class="catalog-help">',()=>groupLinks(groups)+directory+'\n      <div class="catalog-help">'));
   for (const file of ['index.html','catalog.html','kontakty.html','razmery.html','podbor-byustgaltera-bishkek.html','korzina.html','izbrannoe.html']) {
     let html = read(path.join(dir,file));
     if (!['korzina.html','izbrannoe.html'].includes(file)) html = pageMeta(html,file);
