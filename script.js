@@ -445,6 +445,23 @@ const buildCatalogPriceRange = (prices) => {
   return `${formatCatalogSomPrice(uniquePrices[0])} - ${formatCatalogSomPrice(uniquePrices[uniquePrices.length - 1])}`;
 };
 
+// Use a derivative only for the exact source URL present at build time.
+const setSmallPhoto = (img, src, alt, fallback) => {
+  const small = window.aquamusePhotos?.get(src);
+  img.alt = alt;
+  img.onerror = () => {
+    img.onerror = fallback || null;
+    if (small) img.src = src;
+    else fallback?.();
+  };
+  img.src = small || src;
+};
+
+const photoLabel = (product, index = 0) => {
+  const title = [product.brand, product.title].filter(Boolean).join(" · ");
+  return index ? title + ", фото " + (index + 1) : title;
+};
+
 const parseCatalogImages = (source) => {
   if (!Array.isArray(source)) {
     return [];
@@ -580,9 +597,7 @@ const createHomeFeaturedCard = (product, category) => {
   };
   const imageSource = product.image?.src || HOME_CATALOG_MEDIA[product.productCode];
   if (imageSource) {
-    image.addEventListener("error", showPlaceholder, { once: true });
-    image.src = imageSource;
-    image.alt = product.image?.alt || product.title;
+    setSmallPhoto(image, imageSource, photoLabel(product), showPlaceholder);
   } else {
     showPlaceholder();
   }
@@ -844,8 +859,8 @@ const initCartPage = (ready, findProduct, selection) => {
       })));
       photo.setAttribute("aria-label", name);
       photo.addEventListener("click", () => title.click());
-      thumb.onerror = () => { thumb.onerror = null; thumb.src = "assets/logo-aquamuse.svg"; };
-      thumb.src = product?.images?.[0]?.src || "assets/logo-aquamuse.svg";
+      setSmallPhoto(thumb, product?.images?.[0]?.src || "assets/logo-aquamuse.svg", name,
+        () => { thumb.onerror = null; thumb.src = "assets/logo-aquamuse.svg"; });
       if (!validSize(item)) {
         const prompt = !catalog ? item.size || "Уточняется" : sizes.length ? "Выберите" : "Нет в наличии";
         select.add(new Option(prompt, ""));
@@ -2156,6 +2171,24 @@ if (productModal) {
       <p><a data-fitting-request target="_blank" rel="noopener">Записаться в WhatsApp</a></p>
     </details>
   `);
+  const shareProduct = document.createElement("a");
+  shareProduct.className = "size-help";
+  shareProduct.textContent = "Ссылка на товар";
+  shareProduct.target = "_blank";
+  shareProduct.rel = "noopener";
+  shareProduct.hidden = true;
+  productModal.querySelector(".product-description").append(shareProduct);
+  shareProduct.addEventListener("click", async event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || !navigator.clipboard?.writeText) return;
+    event.preventDefault();
+    const url = shareProduct.href;
+    try {
+      await navigator.clipboard.writeText(url);
+      if (shareProduct.href === url) shareProduct.textContent = "Ссылка скопирована";
+    } catch {
+      if (shareProduct.href === url) window.prompt("Скопируйте ссылку на товар", url);
+    }
+  });
   const productSections = productModal.querySelectorAll(".product-description");
   const fittingRequest = productModal.querySelector("[data-fitting-request]");
   productSections.forEach(section => {
@@ -2420,12 +2453,11 @@ if (productModal) {
 
     const gallery = document.createElement("span");
     gallery.className = "catalog-card-gallery";
-    images.forEach((item) => {
+    images.forEach((item, index) => {
       const img = document.createElement("img");
-      img.alt = "";
       img.loading = "lazy";
       img.decoding = "async";
-      img.src = item.src;
+      setSmallPhoto(img, item.src, photoLabel(product, index));
       img.draggable = false;
       gallery.appendChild(img);
     });
@@ -3266,10 +3298,11 @@ if (productModal) {
     const primaryImage = opener.querySelector(".catalog-product-photo-primary");
     const hoverImage = opener.querySelector(".catalog-product-photo-hover");
     if (primaryImage && product.images?.[0]) {
-      primaryImage.src = product.images[0].src;
+      setSmallPhoto(primaryImage, product.images[0].src, photoLabel(product));
     }
     if (hoverImage && product.images?.length) {
-      hoverImage.src = (product.images[1] || product.images[0]).src;
+      const index = product.images[1] ? 1 : 0;
+      setSmallPhoto(hoverImage, product.images[index].src, photoLabel(product, index));
     }
     syncCatalogCardGallery(opener);
     opener.classList.toggle("has-discount", product.discountPercent > 0);
@@ -3527,8 +3560,7 @@ if (productModal) {
       title.textContent = relatedProduct.title || "";
 
       if (image) {
-        thumb.src = image.src;
-        thumb.alt = image.alt || "";
+        setSmallPhoto(thumb, image.src, photoLabel(relatedProduct));
       }
 
       button.append(thumb, title);
@@ -3623,19 +3655,18 @@ if (productModal) {
       button.setAttribute("aria-label", "Фото " + (index + 1));
       button.setAttribute("aria-pressed", String(index === 0));
       button.dataset.src = image.src;
-      button.dataset.alt = image.alt;
+      button.dataset.alt = photoLabel(product, index);
       if (index === 0) {
         button.classList.add("is-active");
       }
 
       const img = document.createElement("img");
-      img.src = image.src;
-      img.alt = "";
+      setSmallPhoto(img, image.src, "");
       button.appendChild(img);
 
       button.addEventListener("click", () => {
         productMainImage.src = image.src;
-        productMainImage.alt = image.alt;
+        productMainImage.alt = button.dataset.alt;
         stopProductZoom();
         setActiveThumb(button);
       });
@@ -3657,10 +3688,14 @@ if (productModal) {
 
     if (productMainImage && product.images[0]) {
       productMainImage.src = product.images[0].src;
-      productMainImage.alt = product.images[0].alt;
+      productMainImage.alt = photoLabel(product);
       stopProductZoom();
     }
 
+    const pageCode = normalizeProductCode(product.productCode || product.sku);
+    shareProduct.hidden = !window.aquamusePages?.has(pageCode);
+    shareProduct.textContent = navigator.clipboard?.writeText ? "Скопировать ссылку на товар" : "Открыть страницу товара";
+    shareProduct.href = pageCode.toLowerCase() + ".html";
     setText(productSku, product.sku);
     setText(productTitle, product.title);
     setText(productBrand, product.brand);

@@ -1,0 +1,7 @@
+{
+  "name": "aquamuse-pages",
+  "private": true,
+  "dependencies": {
+    "sharp": "0.35.6"
+  }
+}

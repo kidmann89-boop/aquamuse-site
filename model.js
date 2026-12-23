@@ -106,6 +106,10 @@
       return;
     }
     const current = details(item);
+    // Keep the published local originals until the image list actually changes.
+    if (main.dataset.sources === json(item.images)) {
+      current.schema.image = JSON.parse(schema.textContent).image;
+    }
     document.title = current.title + ' — купить в Бишкеке | Aquamuse ' + code;
     document.querySelector('meta[name="description"]').content = current.summary;
     if (schema.textContent === json(current.schema)) return;
@@ -117,7 +121,7 @@
     main.querySelector('[data-price]').textContent = current.range;
     main.querySelector('[data-sizes]').innerHTML = sizeLinks(item);
     const image = main.querySelector('[data-photo]');
-    image.src = item.images[0] || 'assets/logo-aquamuse.svg';
+    image.src = current.schema.image[0] || 'assets/logo-aquamuse.svg';
     image.alt = current.title;
   }).catch(() => disable('Не удалось уточнить цены и размеры. Проверьте наличие в каталоге.'));
 

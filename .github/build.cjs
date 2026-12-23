@@ -12,10 +12,46 @@ const scripts = template.match(/<script defer[^>]+src="(?:script|analytics)\.js[
 if (scripts?.length !== 2) throw Error('Check storefront template');
 const version = digest(read('model.js') + read('model.css')).slice(0,12);
 
-function render(item) {
+function meta({title,summary,image,alt,product=false,square=false}) {
+  return [
+    '<meta property="og:site_name" content="Aquamuse">',
+    '<meta property="og:locale" content="ru_KG">',
+    '<meta property="og:image:alt" content="'+e(alt)+'">',
+    ...(square ? ['<meta property="og:image:type" content="image/jpeg">',
+      '<meta property="og:image:width" content="900">',
+      '<meta property="og:image:height" content="900">'] : []),
+    '<meta name="twitter:card" content="'+(product?'summary':'summary_large_image')+'">',
+    '<meta name="twitter:title" content="'+e(title)+'">',
+    '<meta name="twitter:description" content="'+e(summary)+'">',
+    '<meta name="twitter:image" content="'+e(image)+'">',
+    '<meta name="twitter:image:alt" content="'+e(alt)+'">'
+  ].join('\n  ');
+}
+
+function pageMeta(html,file) {
+  const title = html.match(/<title>(.*?)<\/title>/)[1];
+  const summary = html.match(/<meta name="description" content="([^"]+)"/)[1];
+  const cover = {'index.html':'aquamuse-hero-poster','catalog.html':'hero-catalog',
+    'razmery.html':'hero-razmery','kontakty.html':'hero-kontakty',
+    'podbor-byustgaltera-bishkek.html':'hero-podbor'}[file];
+  const image = site+'assets/'+cover+'.jpg';
+  const og = file==='index.html' ? '' : [
+    '<meta property="og:type" content="website">',
+    '<meta property="og:url" content="'+site+file+'">',
+    '<meta property="og:title" content="'+title+'">',
+    '<meta property="og:description" content="'+summary+'">',
+    '<meta property="og:image" content="'+image+'">',''
+  ].join('\n  ');
+  return html.replace('</head>',()=> '  '+og+meta({title,summary,image,alt:title})+'\n</head>');
+}
+
+function render(item, photos) {
   const {code, name, brand, color, fit, images} = item;
   const {title, range, summary, schema} = details(item);
-  const image = images[0] || site+'assets/logo-aquamuse.svg';
+  const cover = photos.get(images[0]);
+  const image = cover?.full || images[0] || site+'assets/logo-aquamuse.svg';
+  schema.image = images.map(src=>photos.get(src)?.full || src);
+  const preview = cover?.preview || images[0] || site+'assets/hero-catalog.jpg';
   return `<!doctype html>
 <html lang="ru">
 <head>
@@ -28,7 +64,8 @@ function render(item) {
   <meta property="og:title" content="${e(title)} · Aquamuse">
   <meta property="og:description" content="${e(summary)}">
   <meta property="og:url" content="${page(code)}">
-  <meta property="og:image" content="${e(image)}">
+  <meta property="og:image" content="${e(preview)}">
+  ${meta({title,summary,image:preview,alt:title,product:true,square:!!cover?.preview})}
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   ${template.match(/<link rel="stylesheet" href="styles\.css[^"]*">/)[0]}
   <link rel="stylesheet" href="model.css?v=${version}">
@@ -38,7 +75,7 @@ function render(item) {
 </head>
 <body>
   ${header}
-  <main class="model" data-model="${code}">
+  <main class="model" data-model="${code}" data-sources="${e(json(images))}">
     <nav aria-label="Навигация по каталогу"><a href="catalog.html">← Каталог белья</a> / ${code}</nav>
     <article>
       <img data-photo src="${e(image)}" alt="${e(title)}" fetchpriority="high">
@@ -99,11 +136,23 @@ async function build() {
   for (const file of ['assets','CNAME','.nojekyll','robots.txt']) {
     fs.cpSync(file,path.join(dir,file),{recursive:true});
   }
-  for (const item of models) write(item.code.toLowerCase()+'.html',render(item));
-  const urls = models.map(i=>'  <url><loc>'+page(i.code)+'</loc></url>').join('\n');
-  const map = read('sitemap.xml');
+  const {preparePhotos} = require('./photos.cjs');
+  const {photos, failures} = await preparePhotos(models,dir);
+  const thumbs = models.flatMap(i=>i.images).filter(src=>photos.has(src))
+    .map(src=>[src,photos.get(src).thumb.slice(site.length)]);
+  const manifest = 'window.aquamusePhotos = new Map('+json(thumbs)+');\n' +
+    'window.aquamusePages = new Set('+json(models.map(i=>i.code))+');\n';
+  const mediaVersion = digest(manifest+read('script.js')).slice(0,12);
+  write('photos.js',manifest);
+  for (const item of models) write(item.code.toLowerCase()+'.html',render(item,photos));
+  const urls = models.map(i=>{
+    const images = [...new Set(i.images.map(src=>photos.get(src)?.full).filter(Boolean))];
+    return '  <url><loc>'+page(i.code)+'</loc>'+images.map(url=>
+      '<image:image><image:loc>'+e(url)+'</image:loc></image:image>').join('')+'</url>';
+  }).join('\n');
+  const map = read('sitemap.xml').replace('<urlset ', '<urlset xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" ');
   if (!map.includes('</urlset>')) throw Error('Invalid sitemap template');
-  write('sitemap.xml',map.replace('</urlset>',urls+'\n'+marker+'\n</urlset>'));
+  write('sitemap.xml',map.replace('</urlset>',urls+'\n'+(failures ? '<!-- retry photos -->' : marker)+'\n</urlset>'));
   const codes = models.map(i=>i.code);
   const canonical = read('catalog-canonical.js').replace('new Set([])', 'new Set('+json(codes)+')');
   if (!canonical.includes(json(codes))) throw Error('Missing canonical manifest');
@@ -114,6 +163,15 @@ async function build() {
   write('catalog.html',template.replace('catalog-canonical.js','catalog-canonical.js?v='+hash.slice(0,12))
     .replace('</head>','  <link rel="stylesheet" href="model.css?v='+version+'">\n</head>')
     .replace('<div class="catalog-help">',()=>directory+'\n      <div class="catalog-help">'));
+  for (const file of ['index.html','catalog.html','kontakty.html','razmery.html','podbor-byustgaltera-bishkek.html','korzina.html','izbrannoe.html']) {
+    let html = read(path.join(dir,file));
+    if (!['korzina.html','izbrannoe.html'].includes(file)) html = pageMeta(html,file);
+    if (['index.html','catalog.html','korzina.html','izbrannoe.html'].includes(file)) {
+      html = html.replace(/<script defer[^>]*src="script\.js\?v=[^"]+"/,tag =>
+        '<script defer src="photos.js?v='+mediaVersion+'"></script>\n  '+tag.replace(/\?v=[^"]+/, '?v='+mediaVersion));
+    }
+    write(file,html);
+  }
   console.log('Built',items.size,'models and',models.reduce((n,i)=>n+i.variants.length,0),'offers');
 }
 build().catch(error => {console.error(error);process.exitCode=1;});

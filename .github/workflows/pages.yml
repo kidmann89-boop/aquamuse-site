@@ -32,11 +32,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install pinned image converter
+        run: npm ci --prefix .github --no-audit --no-fund
       - name: Test catalog conversion
         run: node --test .github/model.test.cjs
       - name: Build storefront and product pages from public inventory
         id: build
         run: node .github/build.cjs
+      - name: Check image sitemap, product previews and thumbnails
+        if: steps.build.outputs.unchanged != 'true'
+        run: node .github/check-photos.cjs
       - name: Upload artifact
         if: steps.build.outputs.unchanged != 'true'
         uses: actions/upload-pages-artifact@v3
