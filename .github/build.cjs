@@ -195,8 +195,16 @@ async function build() {
   const models = [...items.values()].sort((a,b)=>a.code.localeCompare(b.code,'en',{numeric:true}));
   const hash = digest(JSON.stringify([models,payload.catalogOrder]));
   const marker = '<!-- catalog ' + hash + ' -->';
+  let live = '';
+  if (process.env.GITHUB_ACTIONS) {
+    try {
+      live = await download(site + 'sitemap.xml');
+    } catch (error) {
+      if (process.env.GITHUB_EVENT_NAME === 'schedule') throw error;
+      console.warn('No previous sitemap, omitting unknown dates:', error.message);
+    }
+  }
   if (process.env.GITHUB_EVENT_NAME === 'schedule') {
-    const live = await download(site + 'sitemap.xml');
     if (live.includes(marker)) {
       fs.appendFileSync(process.env.GITHUB_OUTPUT,'unchanged=true\n');
       console.log('Catalog unchanged');
@@ -230,7 +238,7 @@ async function build() {
   }).join('\n');
   const map = read('sitemap.xml').replace('<urlset ', '<urlset xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" ');
   if (!map.includes('</urlset>')) throw Error('Invalid sitemap template');
-  write('sitemap.xml',map.replace('</urlset>',urls+'\n'+collectionUrls+'\n'+(failures ? '<!-- retry photos -->' : marker)+'\n</urlset>'));
+  const sitemap = map.replace('</urlset>',urls+'\n'+collectionUrls+'\n'+(failures ? '<!-- retry photos -->' : marker)+'\n</urlset>');
   const codes = models.map(i=>i.code);
   const canonical = read('catalog-canonical.js').replace('new Set([])', 'new Set('+json(codes)+')');
   if (!canonical.includes(json(codes))) throw Error('Missing canonical manifest');
@@ -248,8 +256,18 @@ async function build() {
       html = html.replace(/<script defer[^>]*src="script\.js\?v=[^"]+"/,tag =>
         '<script defer src="photos.js?v='+mediaVersion+'"></script>\n  '+tag.replace(/\?v=[^"]+/, '?v='+mediaVersion));
     }
+    if (file === 'index.html' && groups.length) {
+      html = html.replace('</head>', '<link rel="stylesheet" href="collections.css?v='+collectionVersion+'">\n</head>')
+        .replace('</main>', () => '<div class="collection">'+groupLinks(groups)+'</div>\n  </main>');
+    }
     write(file,html);
   }
+  const {updateSitemap} = require('./sitemap.cjs');
+  const loadPage = file => read(path.join(dir,file));
+  // The first migration adds category links to the home page.
+  const previousHome = live && !live.includes('<!-- content ')
+    ? await download(site).catch(() => '') : '';
+  write('sitemap.xml',updateSitemap(sitemap,live,loadPage,previousHome));
   console.log('Built',items.size,'models and',models.reduce((n,i)=>n+i.variants.length,0),'offers');
 }
 build().catch(error => {console.error(error);process.exitCode=1;});
