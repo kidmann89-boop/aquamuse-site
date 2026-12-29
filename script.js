@@ -264,42 +264,18 @@ if (catalogHeading) {
   document.querySelectorAll('main a[href*="wa.me"], main form, footer').forEach(el => observer.observe(el));
 }
 
-const requestCatalogPayload = (sourceUrl) => new Promise((resolve, reject) => {
-  const callbackName = `aquamuseCatalogSync${Date.now()}${Math.random().toString(36).slice(2)}`;
-  const script = document.createElement("script");
-  const url = new URL(sourceUrl);
-  let timeoutId = 0;
-
-  const cleanup = () => {
-    delete window[callbackName];
-    script.remove();
-    window.clearTimeout(timeoutId);
-  };
-
-  window[callbackName] = (payload) => {
-    cleanup();
-    resolve(payload);
-  };
-
-  timeoutId = window.setTimeout(() => {
-    cleanup();
-    reject(new Error("Catalog sync timed out"));
-  }, 60000);
-
-  url.searchParams.set("tqx", `out:json;responseHandler:${callbackName}`);
-  url.searchParams.set("_", Date.now().toString());
-  script.async = true;
-  script.src = url.toString();
-  script.onerror = () => {
-    cleanup();
-    reject(new Error("Catalog sync script failed"));
-  };
-  document.head.appendChild(script);
-});
+const requestCatalogPayload = async () => {
+  const response = await fetch(CATALOG_SYNC_URL, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(60000)
+  });
+  if (!response.ok) throw new Error(`Catalog request failed (${response.status})`);
+  return response.json();
+};
 
 const getCatalogSyncPayload = () => {
   if (!catalogSyncPayloadPromise) {
-    catalogSyncPayloadPromise = requestCatalogPayload(CATALOG_SYNC_URL);
+    catalogSyncPayloadPromise = requestCatalogPayload();
   }
 
   return catalogSyncPayloadPromise;
@@ -1152,1002 +1128,8 @@ if (sizeCalculator) {
 const productModal = document.querySelector("[data-product-modal]");
 
 if (productModal) {
-  const catalogProducts = {
-    "ambra-black": {
-      title: "Бюстгальтер классический push-up",
-      sku: "Артикул: AQ1",
-      brand: "AMBRA",
-      line: "NUANCES D'AUTUNNO",
-      price: "12 000 сом",
-      color: "Черный",
-      sizes: ["70/B", "70/C"],
-      fit: "Формованная чашка, аккуратная поддержка, гладкая линия под одеждой.",
-      note: "Точную посадку лучше подтвердить на примерке: у разных брендов один и тот же размер может ощущаться по-разному.",
-      whatsappText: "Здравствуйте! Хочу забронировать примерку модели AMBRA 0876 OIL.",
-      images: [
-        { src: "assets/catalog-ambra-model.jpg", alt: "Черный комплект Ambra на модели" },
-        { src: "assets/catalog-ambra-set.jpg", alt: "Черный комплект Ambra на белом фоне" },
-        { src: "assets/catalog-ambra-close.jpg", alt: "Крупный план черного бюстгальтера Ambra" },
-        { src: "assets/catalog-ambra-back.jpg", alt: "Спинка черного бюстгальтера Ambra" }
-      ]
-    },
-    "ambra-nude": {
-      title: "Бежевый комплект с мягкой чашкой",
-      sku: "Артикул: AQ2",
-      brand: "Aquamuse selection",
-      line: "уточняется",
-      price: "Цена уточняется",
-      color: "Бежевый",
-      sizes: [],
-      sizeText: "размеры уточняются",
-      fit: "Мягкая кружевная чашка без лишнего объема, деликатная линия под одеждой и комфортная посадка на каждый день.",
-      note: "Цена и размерная сетка будут добавлены после сверки наличия. Уже можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие и размеры бежевого комплекта с мягкой чашкой.",
-      images: [
-        { src: "assets/catalog-ambra-nude-model.jpg", alt: "Бежевый комплект с мягкой чашкой на модели" },
-        { src: "assets/catalog-ambra-nude-set.jpg", alt: "Бежевый комплект белья на белом фоне" },
-        { src: "assets/catalog-ambra-nude-close.jpg", alt: "Крупный план бежевого бюстгальтера с мягкой чашкой" },
-        { src: "assets/catalog-ambra-nude-back.jpg", alt: "Спинка бежевого бюстгальтера на модели" }
-      ]
-    },
-    "ambra-smooth": {
-      title: "Бежевый комплект с гладкой чашкой",
-      sku: "Артикул: AQ3",
-      brand: "Aquamuse selection",
-      line: "уточняется",
-      price: "Цена уточняется",
-      color: "Бежевый",
-      sizes: [],
-      sizeText: "размеры уточняются",
-      fit: "Гладкая чашка дает спокойную линию под одеждой, мягко собирает силуэт и подходит как базовый вариант на каждый день.",
-      note: "Цена и размерная сетка будут добавлены после сверки наличия. Уже можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие и размеры бежевого комплекта с гладкой чашкой.",
-      images: [
-        { src: "assets/catalog-ambra-smooth-model.jpg", alt: "Бежевый комплект с гладкой чашкой на модели" },
-        { src: "assets/catalog-ambra-smooth-set.jpg", alt: "Бежевый комплект с гладкой чашкой на белом фоне" },
-        { src: "assets/catalog-ambra-smooth-side.jpg", alt: "Боковой ракурс бежевого комплекта с гладкой чашкой" },
-        { src: "assets/catalog-ambra-smooth-back.jpg", alt: "Спинка бежевого комплекта с гладкой чашкой на модели" }
-      ]
-    },
-    "ambra-lace": {
-      title: "Бежевый комплект с кружевной чашкой",
-      sku: "Артикул: AQ4",
-      brand: "Aquamuse selection",
-      line: "уточняется",
-      price: "Цена уточняется",
-      color: "Бежевый",
-      sizes: [],
-      sizeText: "размеры уточняются",
-      fit: "Кружевная чашка с мягкой поддержкой красиво оформляет грудь, а высокий пояс трусов делает комплект более собранным и женственным.",
-      note: "Цена и размерная сетка будут добавлены после сверки наличия. Уже можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие и размеры бежевого комплекта с кружевной чашкой.",
-      images: [
-        { src: "assets/catalog-ambra-lace-model.jpg", alt: "Бежевый кружевной комплект на модели" },
-        { src: "assets/catalog-ambra-lace-close.jpg", alt: "Крупный план бежевого кружевного бюстгальтера" },
-        { src: "assets/catalog-ambra-lace-side.jpg", alt: "Боковой ракурс бежевого кружевного комплекта" },
-        { src: "assets/catalog-ambra-lace-back.jpg", alt: "Спинка бежевого кружевного бюстгальтера на модели" }
-      ]
-    },
-    "melle-lace-soft": {
-      title: "Бежевый комплект с мягкой кружевной чашкой",
-      sku: "Артикул: AQ5",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      price: "Цена уточняется",
-      color: "Бежевый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Мягкая чашка без жесткого объема, кружевная зона у декольте и комфортный широкий пояс для спокойной посадки на каждый день.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие бежевого комплекта с мягкой кружевной чашкой AQ5.",
-      images: [
-        { src: "assets/catalog-melle-lace-soft-model.jpg", alt: "Бежевый комплект с мягкой кружевной чашкой на модели" },
-        { src: "assets/catalog-melle-lace-soft-set.jpg", alt: "Бежевый комплект с мягкой кружевной чашкой на белом фоне" },
-        { src: "assets/catalog-melle-lace-soft-side.jpg", alt: "Боковой ракурс бежевого комплекта с мягкой кружевной чашкой" },
-        { src: "assets/catalog-melle-lace-soft-back.jpg", alt: "Спинка бежевого комплекта с мягкой кружевной чашкой на модели" }
-      ]
-    },
-    "melle-lace-underwire": {
-      title: "Бежевый комплект с кружевной чашкой",
-      sku: "Артикул: AQ6",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      price: "Цена уточняется",
-      color: "Бежевый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Кружевная чашка на косточках, мягкая поддержка и деликатная линия декольте для женственной посадки без лишнего объема.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие бежевого комплекта с кружевной чашкой AQ6.",
-      images: [
-        { src: "assets/catalog-melle-lace-underwire-model.jpg", alt: "Бежевый комплект с кружевной чашкой на модели" },
-        { src: "assets/catalog-melle-lace-underwire-set.jpg", alt: "Бежевый комплект с кружевной чашкой на белом фоне" },
-        { src: "assets/catalog-melle-lace-underwire-close.jpg", alt: "Крупный план бежевого бюстгальтера с кружевной чашкой" },
-        { src: "assets/catalog-melle-lace-underwire-back.jpg", alt: "Спинка бежевого комплекта с кружевной чашкой на модели" }
-      ]
-    },
-    "melle-floral-lace": {
-      title: "Бежевый комплект с цветочным кружевом",
-      sku: "Артикул: AQ7",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      price: "Цена уточняется",
-      color: "Бежевый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Кружевная чашка с выразительным цветочным рисунком, мягкая поддержка и аккуратная посадка без лишнего объема.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие бежевого комплекта с цветочным кружевом AQ7.",
-      images: [
-        { src: "assets/catalog-melle-floral-lace-model.jpg", alt: "Бежевый комплект с цветочным кружевом на модели" },
-        { src: "assets/catalog-melle-floral-lace-set.jpg", alt: "Бежевый комплект с цветочным кружевом на белом фоне" },
-        { src: "assets/catalog-melle-floral-lace-close.jpg", alt: "Крупный план бежевого бюстгальтера с цветочным кружевом" },
-        { src: "assets/catalog-melle-floral-lace-back.jpg", alt: "Спинка бежевого комплекта с цветочным кружевом на модели" }
-      ]
-    },
-    "sermija-dots-black": {
-      title: "Черный комплект в сетку в горошек",
-      sku: "Артикул: AQ8",
-      brand: "Sermija",
-      line: "Aquamuse selection",
-      price: "Цена уточняется",
-      color: "Черный",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Прозрачная сетка в мелкий горошек, мягкая чашка на косточках и графичные перемычки у декольте для выразительной, но легкой посадки.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие черного комплекта в сетку в горошек AQ8.",
-      images: [
-        { src: "assets/catalog-sermija-dots-black-model.jpg", alt: "Черный комплект в сетку в горошек на модели спереди" },
-        { src: "assets/catalog-sermija-dots-black-set.jpg", alt: "Черный комплект в сетку в горошек на белом фоне" },
-        { src: "assets/catalog-sermija-dots-black-back.jpg", alt: "Черный комплект в сетку в горошек на модели со спины" },
-        { src: "assets/catalog-sermija-dots-black-side.jpg", alt: "Черный комплект в сетку в горошек на модели в движении" }
-      ]
-    },
-    "sermija-ribbed-nude": {
-      title: "Бежевый комплект в тонкую полоску",
-      sku: "Артикул: AQ9",
-      brand: "Sermija",
-      line: "Aquamuse selection",
-      price: "Цена уточняется",
-      color: "Бежевый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Формованная чашка с гладкой поддержкой, деликатная вертикальная фактура и комфортная посадка для базовых образов.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие бежевого комплекта в тонкую полоску AQ9.",
-      images: [
-        { src: "assets/catalog-sermija-ribbed-nude-model.jpg", alt: "Бежевый комплект в тонкую полоску на модели спереди" },
-        { src: "assets/catalog-sermija-ribbed-nude-set.jpg", alt: "Бежевый комплект в тонкую полоску на белом фоне" },
-        { src: "assets/catalog-sermija-ribbed-nude-close.jpg", alt: "Крупный план бежевого бюстгальтера в тонкую полоску" },
-        { src: "assets/catalog-sermija-ribbed-nude-back.jpg", alt: "Спинка бежевого комплекта в тонкую полоску на модели" }
-      ]
-    },
-    "melle-floral-white": {
-      title: "Белый комплект с цветочным кружевом",
-      sku: "Артикул: AQ10",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      price: "Цена уточняется",
-      color: "Белый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Цветочное кружево на чашке, мягкая поддержка на косточках и аккуратная белая база для светлой одежды.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие белого комплекта с цветочным кружевом AQ10.",
-      images: [
-        { src: "assets/catalog-melle-floral-white-model.jpg", alt: "Белый комплект с цветочным кружевом на модели спереди" },
-        { src: "assets/catalog-melle-floral-white-set.jpg", alt: "Белый комплект с цветочным кружевом на белом фоне" },
-        { src: "assets/catalog-melle-floral-white-close.jpg", alt: "Крупный план белого бюстгальтера с цветочным кружевом" },
-        { src: "assets/catalog-melle-floral-white-back.jpg", alt: "Спинка белого комплекта с цветочным кружевом на модели" }
-      ]
-    },
-    "melle-mesh-black": {
-      title: "Черный комплект с прозрачной сеткой",
-      sku: "Артикул: AQ11",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      price: "Цена уточняется",
-      color: "Черный",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Прозрачная сетка, мягкая чашка на косточках и широкая посадка трусов для выразительного комплекта с хорошей поддержкой.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие черного комплекта с прозрачной сеткой AQ11.",
-      images: [
-        { src: "assets/catalog-melle-mesh-black-model.jpg", alt: "Черный комплект с прозрачной сеткой на модели спереди" },
-        { src: "assets/catalog-melle-mesh-black-set.jpg", alt: "Черный комплект с прозрачной сеткой на белом фоне" },
-        { src: "assets/catalog-melle-mesh-black-close.jpg", alt: "Крупный план черного бюстгальтера с прозрачной сеткой" },
-        { src: "assets/catalog-melle-mesh-black-back.jpg", alt: "Спинка черного комплекта с прозрачной сеткой на модели" }
-      ]
-    },
-    "melle-mesh-nude": {
-      title: "Бежевый комплект с мягкой сеткой",
-      sku: "Артикул: AQ12",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      price: "Цена уточняется",
-      color: "Бежевый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Мягкая сетчатая чашка, легкая бежевая фактура и аккуратная конструкция для спокойной поддержки каждый день.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие бежевого комплекта с мягкой сеткой AQ12.",
-      images: [
-        { src: "assets/catalog-melle-mesh-nude-model.jpg", alt: "Бежевый комплект с мягкой сеткой на модели спереди" },
-        { src: "assets/catalog-melle-mesh-nude-set.jpg", alt: "Бежевый комплект с мягкой сеткой на белом фоне" },
-        { src: "assets/catalog-melle-mesh-nude-close.jpg", alt: "Крупный план бежевого бюстгальтера с мягкой сеткой" },
-        { src: "assets/catalog-melle-mesh-nude-back.jpg", alt: "Спинка бежевого комплекта с мягкой сеткой на модели" }
-      ]
-    },
-    "melle-smooth-nude": {
-      title: "Бежевый гладкий бюстгальтер",
-      sku: "Артикул: AQ13",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      price: "Цена уточняется",
-      color: "Бежевый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Гладкая формованная чашка, тонкие бретели и возможность перекрестной посадки для открытой спины.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие бежевого гладкого бюстгальтера AQ13.",
-      images: [
-        { src: "assets/catalog-melle-smooth-nude-model.jpg", alt: "Бежевый гладкий бюстгальтер на модели спереди" },
-        { src: "assets/catalog-melle-smooth-nude-close.jpg", alt: "Крупный план бежевого гладкого бюстгальтера" },
-        { src: "assets/catalog-melle-smooth-nude-back.jpg", alt: "Спинка бежевого гладкого бюстгальтера на модели" },
-        { src: "assets/catalog-melle-smooth-nude-crossback.jpg", alt: "Бежевый гладкий бюстгальтер с перекрестными бретелями" }
-      ]
-    },
-    "melle-ribbed-nude": {
-      title: "Бежевый бюстгальтер в тонкую полоску",
-      sku: "Артикул: AQ14",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      price: "Цена уточняется",
-      color: "Бежевый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Мягкая чашка с вертикальной фактурой, прозрачные вставки у декольте и спокойная поддержка для повседневной посадки.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие бежевого бюстгальтера в тонкую полоску AQ14.",
-      images: [
-        { src: "assets/catalog-melle-ribbed-nude-model.jpg", alt: "Бежевый бюстгальтер в тонкую полоску на модели спереди" },
-        { src: "assets/catalog-melle-ribbed-nude-close.jpg", alt: "Крупный план бежевого бюстгальтера в тонкую полоску" },
-        { src: "assets/catalog-melle-ribbed-nude-side.jpg", alt: "Бежевый бюстгальтер в тонкую полоску на модели сбоку" },
-        { src: "assets/catalog-melle-ribbed-nude-back.jpg", alt: "Спинка бежевого бюстгальтера в тонкую полоску" }
-      ]
-    },
-    "melle-lace-taupe": {
-      title: "Комплект тауп с кружевом",
-      sku: "Артикул: AQ15",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      price: "Цена уточняется",
-      color: "Тауп",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Гладкая чашка, кружевная деталь по поясу и мягкий оттенок тауп для базового комплекта с декоративным акцентом.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие комплекта тауп с кружевом AQ15.",
-      images: [
-        { src: "assets/catalog-melle-lace-taupe-model.jpg", alt: "Комплект тауп с кружевом на модели спереди" },
-        { src: "assets/catalog-melle-lace-taupe-set.jpg", alt: "Комплект тауп с кружевом на белом фоне" },
-        { src: "assets/catalog-melle-lace-taupe-close.jpg", alt: "Крупный план бюстгальтера тауп с кружевом" },
-        { src: "assets/catalog-melle-lace-taupe-back.jpg", alt: "Спинка комплекта тауп с кружевом на модели" }
-      ]
-    },
-    "sermija-dots-high-black": {
-      title: "Черный комплект в горошек с высокой посадкой",
-      sku: "Артикул: AQ16",
-      brand: "Sermija",
-      line: "Aquamuse selection",
-      price: "Цена уточняется",
-      color: "Черный",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Прозрачная сетка в горошек, графичные перемычки на бюстгальтере и трусы с высокой посадкой.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие черного комплекта в горошек с высокой посадкой AQ16.",
-      images: [
-        { src: "assets/catalog-sermija-dots-high-black-model.jpg", alt: "Черный комплект в горошек с высокой посадкой на модели спереди" },
-        { src: "assets/catalog-sermija-dots-high-black-set.jpg", alt: "Черный комплект в горошек с высокой посадкой на белом фоне" },
-        { src: "assets/catalog-sermija-dots-high-black-close.jpg", alt: "Крупный план черного бюстгальтера в горошек" },
-        { src: "assets/catalog-sermija-dots-high-black-back.jpg", alt: "Спинка черного комплекта в горошек с высокой посадкой" }
-      ]
-    },
-    "melle-lace-blush-panties": {
-      title: "Розовые кружевные трусы",
-      sku: "Артикул: AQ17",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "trusy",
-      price: "Цена уточняется",
-      color: "Розовый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Кружевная посадка с мягким краем, полупрозрачная спинка и аккуратная передняя деталь для легкого комплекта.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие розовых кружевных трусов AQ17.",
-      images: [
-        { src: "assets/catalog-melle-lace-blush-panties-front.jpg", alt: "Розовые кружевные трусы спереди" },
-        { src: "assets/catalog-melle-lace-blush-panties-back.jpg", alt: "Розовые кружевные трусы со спины" },
-        { src: "assets/catalog-melle-lace-blush-panties-close.jpg", alt: "Крупный план кружева розовых трусов" }
-      ]
-    },
-    "melle-lace-blush-high-panties": {
-      title: "Розовые трусы с высокой посадкой",
-      sku: "Артикул: AQ18",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "trusy",
-      price: "Цена уточняется",
-      color: "Розовый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Высокая мягкая посадка, гладкая передняя деталь и кружевные вставки по бокам и спинке.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие розовых трусов с высокой посадкой AQ18.",
-      images: [
-        { src: "assets/catalog-melle-lace-blush-high-panties-front.jpg", alt: "Розовые трусы с высокой посадкой спереди" },
-        { src: "assets/catalog-melle-lace-blush-high-panties-back.jpg", alt: "Розовые трусы с высокой посадкой со спины" },
-        { src: "assets/catalog-melle-lace-blush-high-panties-close.jpg", alt: "Крупный план кружевной вставки розовых трусов" }
-      ]
-    },
-    "melle-lace-blush-bikini-panties": {
-      title: "Розовые кружевные трусы бикини",
-      sku: "Артикул: AQ19",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "trusy",
-      price: "Цена уточняется",
-      color: "Розовый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Средняя посадка, мягкая гладкая вставка спереди и широкое кружево по бокам и спинке.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие розовых кружевных трусов бикини AQ19.",
-      images: [
-        { src: "assets/catalog-melle-lace-blush-bikini-panties-front.jpg", alt: "Розовые кружевные трусы бикини спереди" },
-        { src: "assets/catalog-melle-lace-blush-bikini-panties-back.jpg", alt: "Розовые кружевные трусы бикини со спины" }
-      ]
-    },
-    "melle-lace-blush-classic-panties": {
-      title: "Розовые кружевные трусы с гладкой вставкой",
-      sku: "Артикул: AQ20",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "trusy",
-      price: "Цена уточняется",
-      color: "Розовый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Средняя посадка, гладкая передняя вставка и мягкие кружевные детали по бокам и спинке.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие розовых кружевных трусов с гладкой вставкой AQ20.",
-      images: [
-        { src: "assets/catalog-melle-lace-blush-classic-panties-front.jpg", alt: "Розовые кружевные трусы с гладкой вставкой спереди" },
-        { src: "assets/catalog-melle-lace-blush-classic-panties-back.jpg", alt: "Розовые кружевные трусы с гладкой вставкой со спины" }
-      ]
-    },
-    "melle-lace-blush-mesh-panties": {
-      title: "Розовые трусы с кружевным поясом",
-      sku: "Артикул: AQ21",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "trusy",
-      price: "Цена уточняется",
-      color: "Розовый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Средняя посадка, гладкая передняя вставка, мягкая сетка и широкий кружевной пояс по бокам и спинке.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие розовых трусов с кружевным поясом AQ21.",
-      images: [
-        { src: "assets/catalog-melle-lace-blush-mesh-panties-front.jpg", alt: "Розовые трусы с кружевным поясом спереди" },
-        { src: "assets/catalog-melle-lace-blush-mesh-panties-back.jpg", alt: "Розовые трусы с кружевным поясом со спины" },
-        { src: "assets/catalog-melle-lace-blush-mesh-panties-close.jpg", alt: "Крупный план кружева розовых трусов с кружевным поясом" }
-      ]
-    },
-    "melle-dots-black-bikini-panties": {
-      title: "Черные трусы бикини в горошек",
-      sku: "Артикул: AQ23",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "trusy",
-      price: "Цена уточняется",
-      color: "Черный",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Средняя посадка, прозрачная сетка в мелкий горошек и графичные линии по передней части.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие черных трусов бикини в горошек AQ23.",
-      images: [
-        { src: "assets/catalog-melle-dots-black-bikini-panties-front.jpg", alt: "Черные трусы бикини в горошек спереди" },
-        { src: "assets/catalog-melle-dots-black-bikini-panties-back.jpg", alt: "Черные трусы бикини в горошек со спины" }
-      ]
-    },
-    "melle-dots-black-thong-panties": {
-      title: "Черные трусы стринг в горошек",
-      sku: "Артикул: AQ24",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "trusy",
-      price: "Цена уточняется",
-      color: "Черный",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Низкая посадка, прозрачная сетка в мелкий горошек, тонкие боковые линии и минимальная спинка.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие черных трусов стринг в горошек AQ24.",
-      images: [
-        { src: "assets/catalog-melle-dots-black-thong-panties-front.jpg", alt: "Черные трусы стринг в горошек спереди" },
-        { src: "assets/catalog-melle-dots-black-thong-panties-back.jpg", alt: "Черные трусы стринг в горошек со спины" }
-      ]
-    },
-    "melle-floral-blush-thong-panties": {
-      title: "Бежевые кружевные трусы стринг",
-      sku: "Артикул: AQ25",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "trusy",
-      price: "Цена уточняется",
-      color: "Бежевый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Низкая посадка, цветочное кружево и декоративные перемычки со спины с небольшим металлическим кольцом.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие бежевых кружевных трусов стринг AQ25.",
-      images: [
-        { src: "assets/catalog-melle-floral-blush-thong-panties-front.jpg", alt: "Бежевые кружевные трусы стринг спереди" },
-        { src: "assets/catalog-melle-floral-blush-thong-panties-back.jpg", alt: "Бежевые кружевные трусы стринг со спины" },
-        { src: "assets/catalog-melle-floral-blush-thong-panties-close.jpg", alt: "Крупный план бежевых кружевных трусов стринг" }
-      ]
-    },
-    "melle-floral-white-thong-panties": {
-      title: "Белые кружевные трусы стринг",
-      sku: "Артикул: AQ26",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "trusy",
-      price: "Цена уточняется",
-      color: "Белый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Низкая посадка, цветочное кружево по линии пояса и декоративные перемычки со спины с небольшим металлическим кольцом.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие белых кружевных трусов стринг AQ26.",
-      images: [
-        { src: "assets/catalog-melle-floral-white-thong-panties-front.jpg", alt: "Белые кружевные трусы стринг спереди" },
-        { src: "assets/catalog-melle-floral-white-thong-panties-back.jpg", alt: "Белые кружевные трусы стринг со спины" },
-        { src: "assets/catalog-melle-floral-white-thong-panties-front-close.jpg", alt: "Крупный план белых кружевных трусов стринг спереди" },
-        { src: "assets/catalog-melle-floral-white-thong-panties-back-close.jpg", alt: "Крупный план декоративных перемычек белых трусов стринг" }
-      ]
-    },
-    "melle-floral-blue-bikini-panties": {
-      title: "Синие трусы бикини с цветочным узором",
-      sku: "Артикул: AQ27",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "trusy",
-      price: "Цена уточняется",
-      color: "Синий",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Средняя посадка, мягкая прозрачная сетка с крупным цветочным узором и аккуратные плоские края.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие синих трусов бикини с цветочным узором AQ27.",
-      images: [
-        { src: "assets/catalog-melle-floral-blue-bikini-panties-front.jpg", alt: "Синие трусы бикини с цветочным узором спереди" },
-        { src: "assets/catalog-melle-floral-blue-bikini-panties-back.jpg", alt: "Синие трусы бикини с цветочным узором со спины" }
-      ]
-    },
-    "melle-floral-black-bikini-panties": {
-      title: "Черные трусы бикини с цветочным узором",
-      sku: "Артикул: AQ28",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "trusy",
-      price: "Цена уточняется",
-      color: "Черный",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Средняя посадка, мягкая полупрозрачная сетка с крупным цветочным узором и гладкая передняя вставка.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие черных трусов бикини с цветочным узором AQ28.",
-      images: [
-        { src: "assets/catalog-melle-floral-black-bikini-panties-front.jpg", alt: "Черные трусы бикини с цветочным узором спереди" },
-        { src: "assets/catalog-melle-floral-black-bikini-panties-back.jpg", alt: "Черные трусы бикини с цветочным узором со спины" },
-        { src: "assets/catalog-melle-floral-black-bikini-panties-model-back.jpg", alt: "Черные трусы бикини с цветочным узором на модели со спины" }
-      ]
-    },
-    "melle-lace-black-nude-bra": {
-      title: "Черный кружевной бюстгальтер с бежевой основой",
-      sku: "Артикул: AQ29",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "byustgaltery",
-      price: "Цена уточняется",
-      color: "Черный / бежевый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Мягкая кружевная чашка на косточках, широкие кружевные бретели и выразительная линия декольте.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие черного кружевного бюстгальтера с бежевой основой AQ29.",
-      images: [
-        { src: "assets/catalog-melle-lace-black-nude-bra-model-front.jpg", alt: "Черный кружевной бюстгальтер с бежевой основой на модели спереди" },
-        { src: "assets/catalog-melle-lace-black-nude-bra-set.jpg", alt: "Черный кружевной бюстгальтер с бежевой основой в комплекте" },
-        { src: "assets/catalog-melle-lace-black-nude-bra-model-side.jpg", alt: "Черный кружевной бюстгальтер с бежевой основой на модели сбоку" },
-        { src: "assets/catalog-melle-lace-black-nude-bra-model-back.jpg", alt: "Черный кружевной бюстгальтер с бежевой основой на модели со спины" }
-      ]
-    },
-    "melle-lace-white-bra": {
-      title: "Белый кружевной бюстгальтер с бежевой основой",
-      sku: "Артикул: AQ30",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "byustgaltery",
-      price: "Цена уточняется",
-      color: "Белый / бежевый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Кружевная чашка на косточках, декоративная верхняя линия и широкие бретели с кружевной отделкой.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие белого кружевного бюстгальтера с бежевой основой AQ30.",
-      images: [
-        { src: "assets/catalog-melle-lace-white-bra-model-front.jpg", alt: "Белый кружевной бюстгальтер с бежевой основой на модели спереди" },
-        { src: "assets/catalog-melle-lace-white-bra-set.jpg", alt: "Белый кружевной бюстгальтер с бежевой основой в комплекте" },
-        { src: "assets/catalog-melle-lace-white-bra-model-side.jpg", alt: "Белый кружевной бюстгальтер с бежевой основой на модели сбоку" },
-        { src: "assets/catalog-melle-lace-white-bra-model-back.jpg", alt: "Белый кружевной бюстгальтер с бежевой основой на модели со спины" }
-      ]
-    },
-    "melle-lace-ivory-bra": {
-      title: "Белый кружевной бюстгальтер с мягкой чашкой",
-      sku: "Артикул: AQ31",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "byustgaltery",
-      price: "Цена уточняется",
-      color: "Белый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Мягкая чашка на косточках, прозрачная верхняя вставка, кружевной пояс и деликатная поддержка по бокам.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие белого кружевного бюстгальтера с мягкой чашкой AQ31.",
-      images: [
-        { src: "assets/catalog-melle-lace-ivory-bra-model-front.jpg", alt: "Белый кружевной бюстгальтер с мягкой чашкой на модели спереди" },
-        { src: "assets/catalog-melle-lace-ivory-bra-set.jpg", alt: "Белый кружевной бюстгальтер с мягкой чашкой в комплекте" },
-        { src: "assets/catalog-melle-lace-ivory-bra-model-side.jpg", alt: "Белый кружевной бюстгальтер с мягкой чашкой на модели сбоку" },
-        { src: "assets/catalog-melle-lace-ivory-bra-model-back.jpg", alt: "Белый кружевной бюстгальтер с мягкой чашкой на модели со спины" }
-      ]
-    },
-    "melle-lace-white-longline-bra": {
-      title: "Белый кружевной бюстгальтер с удлиненным поясом",
-      sku: "Артикул: AQ32",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "byustgaltery",
-      price: "Цена уточняется",
-      color: "Белый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Чашка на косточках, прозрачная верхняя вставка и удлиненный кружевной пояс для более выразительной посадки.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие белого кружевного бюстгальтера с удлиненным поясом AQ32.",
-      images: [
-        { src: "assets/catalog-melle-lace-white-longline-bra-model-front.jpg", alt: "Белый кружевной бюстгальтер с удлиненным поясом на модели спереди" },
-        { src: "assets/catalog-melle-lace-white-longline-bra-set.jpg", alt: "Белый кружевной бюстгальтер с удлиненным поясом в комплекте" },
-        { src: "assets/catalog-melle-lace-white-longline-bra-model-side.jpg", alt: "Белый кружевной бюстгальтер с удлиненным поясом на модели сбоку" },
-        { src: "assets/catalog-melle-lace-white-longline-bra-model-back.jpg", alt: "Белый кружевной бюстгальтер с удлиненным поясом на модели со спины" }
-      ]
-    },
-    "melle-lace-black-longline-bra": {
-      title: "Черный кружевной бюстгальтер с удлиненным поясом",
-      sku: "Артикул: AQ33",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "byustgaltery",
-      price: "Цена уточняется",
-      color: "Черный",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Чашка на косточках, прозрачная верхняя вставка и удлиненный кружевной пояс с выразительным нижним краем.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие черного кружевного бюстгальтера с удлиненным поясом AQ33.",
-      images: [
-        { src: "assets/catalog-melle-lace-black-longline-bra-model-front.jpg", alt: "Черный кружевной бюстгальтер с удлиненным поясом на модели спереди" },
-        { src: "assets/catalog-melle-lace-black-longline-bra-set.jpg", alt: "Черный кружевной бюстгальтер с удлиненным поясом в комплекте" },
-        { src: "assets/catalog-melle-lace-black-longline-bra-model-side.jpg", alt: "Черный кружевной бюстгальтер с удлиненным поясом на модели сбоку" },
-        { src: "assets/catalog-melle-lace-black-longline-bra-model-back.jpg", alt: "Черный кружевной бюстгальтер с удлиненным поясом на модели со спины" }
-      ]
-    },
-    "melle-black-beige-embroidered-bra": {
-      title: "Черно-бежевый бюстгальтер с вышивкой",
-      sku: "Артикул: AQ34",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "byustgaltery",
-      price: "Цена уточняется",
-      color: "Черный / бежевый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Формованная чашка на косточках, контрастная вышивка и плотные черные детали по поясу и бретелям.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие черно-бежевого бюстгальтера с вышивкой AQ34.",
-      images: [
-        { src: "assets/catalog-melle-black-beige-embroidered-bra-model-front.jpg", alt: "Черно-бежевый бюстгальтер с вышивкой на модели спереди" },
-        { src: "assets/catalog-melle-black-beige-embroidered-bra-set.jpg", alt: "Черно-бежевый бюстгальтер с вышивкой в комплекте" },
-        { src: "assets/catalog-melle-black-beige-embroidered-bra-model-side.jpg", alt: "Черно-бежевый бюстгальтер с вышивкой на модели сбоку" },
-        { src: "assets/catalog-melle-black-beige-embroidered-bra-model-back.jpg", alt: "Черно-бежевый бюстгальтер с вышивкой на модели со спины" }
-      ]
-    },
-    "melle-black-beige-satin-bra": {
-      title: "Черно-бежевый бюстгальтер с сатиновыми деталями",
-      sku: "Артикул: AQ35",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "byustgaltery",
-      price: "Цена уточняется",
-      color: "Черный / бежевый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Формованная чашка на косточках, сатиновые черные детали и декоративная вышивка по верхней линии.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие черно-бежевого бюстгальтера с сатиновыми деталями AQ35.",
-      images: [
-        { src: "assets/catalog-melle-black-beige-satin-bra-model-front.jpg", alt: "Черно-бежевый бюстгальтер с сатиновыми деталями на модели спереди" },
-        { src: "assets/catalog-melle-black-beige-satin-bra-set.jpg", alt: "Черно-бежевый бюстгальтер с сатиновыми деталями в комплекте" },
-        { src: "assets/catalog-melle-black-beige-satin-bra-model-side.jpg", alt: "Черно-бежевый бюстгальтер с сатиновыми деталями на модели сбоку" },
-        { src: "assets/catalog-melle-black-beige-satin-bra-model-back.jpg", alt: "Черно-бежевый бюстгальтер с сатиновыми деталями на модели со спины" }
-      ]
-    },
-    "melle-black-bronze-leaf-bra": {
-      title: "Черно-бронзовый бюстгальтер с кружевом",
-      sku: "Артикул: AQ36",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "byustgaltery",
-      price: "Цена уточняется",
-      color: "Черный / бронзовый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Чашка на косточках, контрастное кружево с листовым узором и плотный пояс с декоративной центральной деталью.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие черно-бронзового бюстгальтера с кружевом AQ36.",
-      images: [
-        { src: "assets/catalog-melle-black-bronze-leaf-bra-model-front.jpg", alt: "Черно-бронзовый бюстгальтер с кружевом на модели спереди" },
-        { src: "assets/catalog-melle-black-bronze-leaf-bra-set.jpg", alt: "Черно-бронзовый бюстгальтер с кружевом в комплекте" },
-        { src: "assets/catalog-melle-black-bronze-leaf-bra-model-side.jpg", alt: "Черно-бронзовый бюстгальтер с кружевом на модели сбоку" }
-      ]
-    },
-    "melle-black-geometric-bra": {
-      title: "Черный бюстгальтер с геометрической сеткой",
-      sku: "Артикул: AQ37",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "byustgaltery",
-      price: "Цена уточняется",
-      color: "Черный",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Чашка на косточках, плотная черная основа и прозрачные геометрические вставки по бокам.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие черного бюстгальтера с геометрической сеткой AQ37.",
-      images: [
-        { src: "assets/catalog-melle-black-geometric-bra-model-front.jpg", alt: "Черный бюстгальтер с геометрической сеткой на модели спереди" },
-        { src: "assets/catalog-melle-black-geometric-bra-set.jpg", alt: "Черный бюстгальтер с геометрической сеткой в комплекте" },
-        { src: "assets/catalog-melle-black-geometric-bra-model-side.jpg", alt: "Черный бюстгальтер с геометрической сеткой на модели сбоку" },
-        { src: "assets/catalog-melle-black-geometric-bra-model-back.jpg", alt: "Черный бюстгальтер с геометрической сеткой на модели со спины" }
-      ]
-    },
-    "melle-black-beige-beaded-bra": {
-      title: "Черно-бежевый бюстгальтер с вышивкой и подвеской",
-      sku: "Артикул: AQ38",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "byustgaltery",
-      price: "Цена уточняется",
-      color: "Черный / бежевый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Чашка на косточках, бежевая сетка с черной вышивкой и декоративная подвеска по центру.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие черно-бежевого бюстгальтера с вышивкой и подвеской AQ38.",
-      images: [
-        { src: "assets/catalog-melle-black-beige-beaded-bra-model-front.jpg", alt: "Черно-бежевый бюстгальтер с вышивкой и подвеской на модели спереди" },
-        { src: "assets/catalog-melle-black-beige-beaded-bra-set.jpg", alt: "Черно-бежевый бюстгальтер с вышивкой и подвеской в комплекте" },
-        { src: "assets/catalog-melle-black-beige-beaded-bra-model-side.jpg", alt: "Черно-бежевый бюстгальтер с вышивкой и подвеской на модели сбоку" },
-        { src: "assets/catalog-melle-black-beige-beaded-bra-model-back.jpg", alt: "Черно-бежевый бюстгальтер с вышивкой и подвеской на модели со спины" }
-      ]
-    },
-    "melle-rose-embroidered-bra": {
-      title: "Розовый бюстгальтер с прозрачной вышивкой",
-      sku: "Артикул: AQ39",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "byustgaltery",
-      price: "Цена уточняется",
-      color: "Розовый / пудровый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Чашка на косточках, прозрачная сетка с вышивкой и мягкая пудровая отделка.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие розового бюстгальтера с прозрачной вышивкой AQ39.",
-      images: [
-        { src: "assets/catalog-melle-rose-embroidered-bra-model-front.jpg", alt: "Розовый бюстгальтер с прозрачной вышивкой на модели спереди" },
-        { src: "assets/catalog-melle-rose-embroidered-bra-set.jpg", alt: "Розовый бюстгальтер с прозрачной вышивкой в комплекте" },
-        { src: "assets/catalog-melle-rose-embroidered-bra-model-side.jpg", alt: "Розовый бюстгальтер с прозрачной вышивкой на модели сбоку" },
-        { src: "assets/catalog-melle-rose-embroidered-bra-model-back.jpg", alt: "Розовый бюстгальтер с прозрачной вышивкой на модели со спины" }
-      ]
-    },
-    "melle-white-lace-panties": {
-      title: "Белые кружевные трусы",
-      sku: "Артикул: AQ40",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "trusy",
-      price: "Цена уточняется",
-      color: "Белый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Кружевные панели, прозрачная сетка и мягкая посадка.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие белых кружевных трусов AQ40.",
-      images: [
-        { src: "assets/catalog-melle-white-lace-panties-set.jpg", alt: "Белые кружевные трусы без модели" },
-        { src: "assets/catalog-melle-white-lace-panties-model-front.jpg", alt: "Белые кружевные трусы на модели спереди" },
-        { src: "assets/catalog-melle-white-lace-panties-model-back.jpg", alt: "Белые кружевные трусы на модели со спины" }
-      ]
-    },
-    "melle-black-lace-panties": {
-      title: "Черно-бежевые кружевные трусы",
-      sku: "Артикул: AQ41",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "trusy",
-      price: "Цена уточняется",
-      color: "Черно-бежевый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Кружевная передняя часть, прозрачная сетка и комфортная посадка.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие черно-бежевых кружевных трусов AQ41.",
-      images: [
-        { src: "assets/catalog-melle-black-lace-panties-set.jpg", alt: "Черно-бежевые кружевные трусы без модели" },
-        { src: "assets/catalog-melle-black-lace-panties-model-front.jpg", alt: "Черно-бежевые кружевные трусы на модели спереди" },
-        { src: "assets/catalog-melle-black-lace-panties-model-back.jpg", alt: "Черно-бежевые кружевные трусы на модели со спины" }
-      ]
-    },
-    "melle-black-beige-high-panties": {
-      title: "Черно-бежевые трусы с высокой посадкой",
-      sku: "Артикул: AQ42",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "trusy",
-      price: "Цена уточняется",
-      color: "Черно-бежевый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Высокая посадка, контрастные черные панели и декоративное кружево.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие черно-бежевых трусов с высокой посадкой AQ42.",
-      images: [
-        { src: "assets/catalog-melle-black-beige-high-panties-set.jpg", alt: "Черно-бежевые трусы с высокой посадкой без модели" },
-        { src: "assets/catalog-melle-black-beige-high-panties-model-front.jpg", alt: "Черно-бежевые трусы с высокой посадкой на модели спереди" },
-        { src: "assets/catalog-melle-black-beige-high-panties-model-back.jpg", alt: "Черно-бежевые трусы с высокой посадкой на модели со спины" }
-      ]
-    },
-    "melle-white-high-lace-panties": {
-      title: "Белые кружевные трусы с высокой посадкой",
-      sku: "Артикул: AQ43",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "trusy",
-      price: "Цена уточняется",
-      color: "Белый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Высокая посадка, мягкая сетка и кружевная отделка по бедру.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие белых кружевных трусов с высокой посадкой AQ43.",
-      images: [
-        { src: "assets/catalog-melle-white-high-lace-panties-set.jpg", alt: "Белые кружевные трусы с высокой посадкой без модели" },
-        { src: "assets/catalog-melle-white-high-lace-panties-model-front.jpg", alt: "Белые кружевные трусы с высокой посадкой на модели спереди" },
-        { src: "assets/catalog-melle-white-high-lace-panties-model-back.jpg", alt: "Белые кружевные трусы с высокой посадкой на модели со спины" }
-      ]
-    },
-    "melle-white-bikini-lace-panties": {
-      title: "Белые кружевные трусы бикини",
-      sku: "Артикул: AQ44",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "trusy",
-      price: "Цена уточняется",
-      color: "Белый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Средняя посадка, прозрачная сетка и кружевные боковые панели.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие белых кружевных трусов бикини AQ44.",
-      images: [
-        { src: "assets/catalog-melle-white-bikini-lace-panties-set.jpg", alt: "Белые кружевные трусы бикини без модели" },
-        { src: "assets/catalog-melle-white-bikini-lace-panties-model-front.jpg", alt: "Белые кружевные трусы бикини на модели спереди" },
-        { src: "assets/catalog-melle-white-bikini-lace-panties-model-back.jpg", alt: "Белые кружевные трусы бикини на модели со спины" }
-      ]
-    },
-    "melle-white-high-mesh-lace-panties": {
-      title: "Белые высокие кружевные трусы",
-      sku: "Артикул: AQ45",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "trusy",
-      price: "Цена уточняется",
-      color: "Белый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Высокая посадка, мягкая сетка и широкая кружевная отделка.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие белых высоких кружевных трусов AQ45.",
-      images: [
-        { src: "assets/catalog-melle-white-high-mesh-lace-panties-set.jpg", alt: "Белые высокие кружевные трусы без модели" },
-        { src: "assets/catalog-melle-white-high-mesh-lace-panties-model-front.jpg", alt: "Белые высокие кружевные трусы на модели спереди" },
-        { src: "assets/catalog-melle-white-high-mesh-lace-panties-model-back.jpg", alt: "Белые высокие кружевные трусы на модели со спины" }
-      ]
-    },
-    "melle-black-beige-mesh-lace-panties": {
-      title: "Черно-бежевые кружевные трусы",
-      sku: "Артикул: AQ46",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "trusy",
-      price: "Цена уточняется",
-      color: "Черно-бежевый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Прозрачная сетка, черное кружево и декоративные перемычки спереди.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие черно-бежевых кружевных трусов AQ46.",
-      images: [
-        { src: "assets/catalog-melle-black-beige-mesh-lace-panties-set.jpg", alt: "Черно-бежевые кружевные трусы без модели" },
-        { src: "assets/catalog-melle-black-beige-mesh-lace-panties-model-front.jpg", alt: "Черно-бежевые кружевные трусы на модели спереди" },
-        { src: "assets/catalog-melle-black-beige-mesh-lace-panties-model-back.jpg", alt: "Черно-бежевые кружевные трусы на модели со спины" }
-      ]
-    },
-    "melle-white-low-lace-panties": {
-      title: "Белые кружевные трусы",
-      sku: "Артикул: AQ47",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "trusy",
-      price: "Цена уточняется",
-      color: "Белый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Кружевные панели, прозрачная сетка и классическая посадка.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие белых кружевных трусов AQ47.",
-      images: [
-        { src: "assets/catalog-melle-white-low-lace-panties-set.jpg", alt: "Белые кружевные трусы без модели" },
-        { src: "assets/catalog-melle-white-low-lace-panties-model-front.jpg", alt: "Белые кружевные трусы на модели спереди" },
-        { src: "assets/catalog-melle-white-low-lace-panties-model-back.jpg", alt: "Белые кружевные трусы на модели со спины" }
-      ]
-    },
-    "melle-white-classic-lace-panties": {
-      title: "Белые кружевные трусы",
-      sku: "Артикул: AQ48",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "trusy",
-      price: "Цена уточняется",
-      color: "Белый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Классическая посадка, прозрачная сетка и кружевная отделка по бокам.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие белых кружевных трусов AQ48.",
-      images: [
-        { src: "assets/catalog-melle-white-classic-lace-panties-set.jpg", alt: "Белые кружевные трусы без модели" },
-        { src: "assets/catalog-melle-white-classic-lace-panties-model-front.jpg", alt: "Белые кружевные трусы на модели спереди" },
-        { src: "assets/catalog-melle-white-classic-lace-panties-model-back.jpg", alt: "Белые кружевные трусы на модели со спины" }
-      ]
-    },
-    "melle-black-low-lace-panties": {
-      title: "Черные кружевные трусы",
-      sku: "Артикул: AQ49",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "trusy",
-      price: "Цена уточняется",
-      color: "Черно-бежевый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Классическая посадка, прозрачная сетка и черное кружево.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие черных кружевных трусов AQ49.",
-      images: [
-        { src: "assets/catalog-melle-black-low-lace-panties-set.jpg", alt: "Черные кружевные трусы без модели" },
-        { src: "assets/catalog-melle-black-low-lace-panties-model-front.jpg", alt: "Черные кружевные трусы на модели спереди" },
-        { src: "assets/catalog-melle-black-low-lace-panties-model-back.jpg", alt: "Черные кружевные трусы на модели со спины" }
-      ]
-    },
-    "melle-black-high-lace-panties": {
-      title: "Черные высокие кружевные трусы",
-      sku: "Артикул: AQ50",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "trusy",
-      price: "Цена уточняется",
-      color: "Черно-бежевый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Высокая посадка, прозрачная сетка и выразительное черное кружево.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие черных высоких кружевных трусов AQ50.",
-      images: [
-        { src: "assets/catalog-melle-black-high-lace-panties-set.jpg", alt: "Черные высокие кружевные трусы без модели" },
-        { src: "assets/catalog-melle-black-high-lace-panties-model-front.jpg", alt: "Черные высокие кружевные трусы на модели спереди" },
-        { src: "assets/catalog-melle-black-high-lace-panties-model-back.jpg", alt: "Черные высокие кружевные трусы на модели со спины" }
-      ]
-    },
-    "melle-black-high-lace-panties-alt": {
-      title: "Черные высокие кружевные трусы",
-      sku: "Артикул: AQ51",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "trusy",
-      price: "Цена уточняется",
-      color: "Черно-бежевый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Высокая посадка, прозрачная сетка и черное кружево.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие черных высоких кружевных трусов AQ51.",
-      images: [
-        { src: "assets/catalog-melle-black-high-lace-panties-alt-set.jpg", alt: "Черные высокие кружевные трусы без модели" },
-        { src: "assets/catalog-melle-black-high-lace-panties-alt-model-front.jpg", alt: "Черные высокие кружевные трусы на модели спереди" },
-        { src: "assets/catalog-melle-black-high-lace-panties-alt-model-back.jpg", alt: "Черные высокие кружевные трусы на модели со спины" }
-      ]
-    },
-    "melle-black-classic-lace-panties": {
-      title: "Черные кружевные трусы",
-      sku: "Артикул: AQ52",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "trusy",
-      price: "Цена уточняется",
-      color: "Черно-бежевый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Классическая посадка, прозрачная сетка и черное кружево по бокам.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие черных кружевных трусов AQ52.",
-      images: [
-        { src: "assets/catalog-melle-black-classic-lace-panties-set.jpg", alt: "Черные кружевные трусы без модели" },
-        { src: "assets/catalog-melle-black-classic-lace-panties-model-front.jpg", alt: "Черные кружевные трусы на модели спереди" },
-        { src: "assets/catalog-melle-black-classic-lace-panties-model-back.jpg", alt: "Черные кружевные трусы на модели со спины" }
-      ]
-    },
-    "melle-blush-lace-panties": {
-      title: "Пудровые кружевные трусы",
-      sku: "Артикул: AQ53",
-      brand: "Melle",
-      line: "Aquamuse selection",
-      category: "trusy",
-      price: "Цена уточняется",
-      color: "Пудровый",
-      sizes: [],
-      sizeText: "уточнить наличие",
-      fit: "Классическая посадка, мягкая сетка и кружевная отделка.",
-      note: "Цена и размерная сетка подтянутся после синхронизации с таблицей. Если модель понравилась, можно написать нам и уточнить примерку.",
-      whatsappText: "Здравствуйте! Хочу уточнить наличие пудровых кружевных трусов AQ53.",
-      images: [
-        { src: "assets/catalog-melle-blush-lace-panties-model-front.jpg", alt: "Пудровые кружевные трусы на модели спереди" },
-        { src: "assets/catalog-melle-blush-lace-panties-model-back.jpg", alt: "Пудровые кружевные трусы на модели со спины" },
-        { src: "assets/catalog-melle-blush-lace-panties-close.jpg", alt: "Крупный план пудровых кружевных трусов" }
-      ]
-    }
-  };
-  let productOpeners = document.querySelectorAll("[data-product-open]");
+  const catalogProducts = Object.create(null);
+  let productOpeners = [];
   const catalogFilterButtons = document.querySelectorAll("[data-catalog-filter]");
   const sizeToggle = document.querySelector(".size-filter-toggle");
   const sizeDialog = document.querySelector("#catalog-sizes");
@@ -2513,48 +1495,12 @@ if (productModal) {
     return /\u0442\u0440\u0443\u0441|стринг|slip|brief|bikini/.test(text) ? "trusy" : "byustgaltery";
   };
 
-  const createDynamicCatalogProduct = (productCode, syncedProduct) => {
-    if (findProductByCode(productCode)) {
-      return null;
-    }
-
-    const productId = `dynamic-${productCode.toLowerCase()}`;
-    const images = syncedProduct.images?.length
-      ? syncedProduct.images
-      : [{ src: HOME_CATALOG_MEDIA[productCode] || "assets/logo-aquamuse.svg", alt: syncedProduct.title || productCode }];
-
-    catalogProducts[productId] = {
-      productCode,
-      sku: `Артикул: ${productCode}`,
-      title: syncedProduct.title || productCode,
-      brand: syncedProduct.brand || "",
-      line: "",
-      price: syncedProduct.price || "",
-      color: "",
-      sizes: syncedProduct.sizes || [],
-      sizePrices: syncedProduct.sizePrices || {},
-      sizeDiscounts: syncedProduct.sizeDiscounts || {},
-      kitProductIds: syncedProduct.kitProductIds || [],
-      kitProductId: syncedProduct.kitProductIds?.[0] || "",
-      discountPercent: syncedProduct.discountPercent || 0,
-      isNewArrival: Boolean(syncedProduct.isNewArrival),
-      isComingSoon: Boolean(syncedProduct.isComingSoon),
-      sizeText: syncedProduct.sizes?.length ? "" : "уточнить наличие",
-      fit: "",
-      note: "",
-      whatsappText: "",
-      images
-    };
-
-    if (catalogGrid) catalogGrid.appendChild(createCatalogCard(productId, productCode));
-  };
-
-  const createCatalogCard = (productId, productCode) => {
-    const product = catalogProducts[productId];
+  const createCatalogCard = (productCode) => {
+    const product = catalogProducts[productCode];
     const card = document.createElement("button");
     card.className = "catalog-product-card";
     card.type = "button";
-    card.dataset.productOpen = productId;
+    card.dataset.productOpen = productCode;
     card.dataset.productCode = productCode;
     card.dataset.productCategory = inferCatalogCategory(product);
     card.setAttribute("aria-haspopup", "dialog");
@@ -2570,6 +1516,7 @@ if (productModal) {
       <span class="catalog-product-sizes" aria-label="Размеры в наличии"></span>
     `;
 
+    populateCatalogCard(card, product, productCode);
     bindCatalogProductOpener(card);
     return card;
   };
@@ -3101,11 +2048,6 @@ if (productModal) {
     });
   };
 
-  const buildProductMessage = (product) => {
-    const sizes = product.sizes.length ? ` Размеры в наличии: ${product.sizes.join(", ")}.` : "";
-    return `Здравствуйте! Хочу уточнить наличие ${product.title}.${sizes}`;
-  };
-
   const parseCatalogSyncPayload = (payload) => {
     const rows = payload.table?.rows || [];
     const columns = payload.table?.cols || [];
@@ -3270,16 +2212,6 @@ if (productModal) {
     }, {});
   };
 
-  const parseCatalogSyncResponse = (text) => {
-    const match = text.match(/setResponse\(([\s\S]+)\);?$/);
-
-    if (!match) {
-      return {};
-    }
-
-    return parseCatalogSyncPayload(JSON.parse(match[1]));
-  };
-
   const populateCatalogCard = (opener, product, productCode) => {
     const cardTitle = opener.querySelector(".catalog-product-title");
     setText(cardTitle, product.title);
@@ -3331,19 +2263,16 @@ if (productModal) {
     });
   };
 
-  const initFavoritesPage = catalogSync => {
+  const initFavoritesPage = () => {
     const unavailable = document.querySelector("[data-unavailable-list]");
     const empty = document.querySelector("[data-favorites-empty]");
-    const ids = new Map(Object.entries(catalogProducts).map(([id, product]) => [
-      normalizeProductCode(product.productCode || product.sku), id
-    ]));
     const render = () => {
       const existing = new Map([...favoritesGrid.children].map(tile => [tile.querySelector("[data-favorite-code]").dataset.favoriteCode, tile]));
       const tiles = [];
       unavailable.replaceChildren();
       for (const code of [...favorites].reverse()) {
-        const id = ids.get(code);
-        if (!id || !catalogSync[code]) {
+        const product = catalogProducts[code];
+        if (!product) {
           const row = document.createElement("p");
           row.className = "unavailable-favorite";
           row.append(code + " · Сейчас нет в каталоге", makeFavoriteButton(code, code));
@@ -3354,9 +2283,7 @@ if (productModal) {
           tiles.push(existing.get(code));
           continue;
         }
-        const card = createCatalogCard(id, code);
-        populateCatalogCard(card, catalogProducts[id], code);
-        tiles.push(favoriteTile(card, code, catalogProducts[id].title));
+        tiles.push(favoriteTile(createCatalogCard(code), code, product.title));
       }
       favoritesGrid.replaceChildren(...tiles);
       refreshProductOpeners();
@@ -3371,100 +2298,26 @@ if (productModal) {
   };
 
   const applyCatalogSync = (catalogSync) => {
-    Object.entries(catalogSync).forEach(([productCode, syncedProduct]) => {
-      if (!findProductByCode(productCode)) {
-        createDynamicCatalogProduct(productCode, syncedProduct);
+    for (const [productCode, item] of Object.entries(catalogSync)) {
+      const product = {
+        ...item,
+        productCode,
+        sku: `Артикул: ${item.article || productCode}`,
+        title: item.title || productCode,
+        kitProductId: item.kitProductIds[0] || "",
+        sizeText: item.sizes.length ? "" : "уточнить наличие",
+        images: item.images.length ? item.images : [{
+          src: HOME_CATALOG_MEDIA[productCode] || "assets/logo-aquamuse.svg",
+          alt: item.title || productCode
+        }]
+      };
+      catalogProducts[productCode] = product;
+      if (catalogGrid) {
+        const card = createCatalogCard(productCode);
+        catalogGrid.insertBefore(favoriteTile(card, productCode, product.title), catalogEmpty);
       }
-    });
+    }
     refreshProductOpeners();
-
-    Object.entries(catalogSync).forEach(([productCode, syncedProduct]) => {
-      const product = findProductByCode(productCode);
-
-      if (!product) {
-        return;
-      }
-
-      product.productCode = productCode;
-      product.sku = syncedProduct.article ? `\u0410\u0440\u0442\u0438\u043a\u0443\u043b: ${syncedProduct.article}` : product.sku;
-      product.brand = Object.prototype.hasOwnProperty.call(syncedProduct, "brand")
-        ? syncedProduct.brand
-        : product.brand;
-      product.title = syncedProduct.title || product.title;
-      product.color = Object.prototype.hasOwnProperty.call(syncedProduct, "color")
-        ? syncedProduct.color
-        : product.color;
-      product.fit = Object.prototype.hasOwnProperty.call(syncedProduct, "fit")
-        ? syncedProduct.fit
-        : product.fit;
-      product.note = Object.prototype.hasOwnProperty.call(syncedProduct, "note")
-        ? syncedProduct.note
-        : product.note;
-      product.price = syncedProduct.price || product.price;
-      product.sizes = syncedProduct.sizes;
-      product.sizePrices = syncedProduct.sizePrices || {};
-      product.sizeDiscounts = syncedProduct.sizeDiscounts || {};
-      if (syncedProduct.images?.length) {
-        product.images = syncedProduct.images;
-      }
-      product.kitProductIds = syncedProduct.kitProductIds || [];
-      product.kitProductId = product.kitProductIds[0] || "";
-      product.discountPercent = syncedProduct.discountPercent || 0;
-      product.isNewArrival = Boolean(syncedProduct.isNewArrival);
-      product.isComingSoon = Boolean(syncedProduct.isComingSoon);
-      product.sizeText = product.sizes.length ? "" : "\u0443\u0442\u043e\u0447\u043d\u0438\u0442\u044c \u043d\u0430\u043b\u0438\u0447\u0438\u0435";
-      product.whatsappText = buildProductMessage(product);
-    });
-
-    productOpeners.forEach((opener, index) => {
-      const productId = opener.dataset.productOpen;
-      const productCode = (opener.dataset.productCode || `AQ${index + 1}`).toUpperCase();
-      const product = catalogProducts[productId];
-      const syncedProduct = catalogSync[productCode];
-
-      if (!product) {
-        return;
-      }
-
-      if (!syncedProduct) {
-        delete catalogProducts[productId];
-        opener.hidden = true;
-        return;
-      }
-
-      product.productCode = productCode;
-      product.sku = syncedProduct.article ? `Артикул: ${syncedProduct.article}` : product.sku;
-      product.brand = Object.prototype.hasOwnProperty.call(syncedProduct, "brand")
-        ? syncedProduct.brand
-        : product.brand;
-      product.title = syncedProduct.title || product.title;
-      product.color = Object.prototype.hasOwnProperty.call(syncedProduct, "color")
-        ? syncedProduct.color
-        : product.color;
-      product.fit = Object.prototype.hasOwnProperty.call(syncedProduct, "fit")
-        ? syncedProduct.fit
-        : product.fit;
-      product.note = Object.prototype.hasOwnProperty.call(syncedProduct, "note")
-        ? syncedProduct.note
-        : product.note;
-      product.price = syncedProduct.price || product.price;
-      product.sizes = syncedProduct.sizes;
-      product.sizePrices = syncedProduct.sizePrices || {};
-      product.sizeDiscounts = syncedProduct.sizeDiscounts || {};
-      if (syncedProduct.images?.length) {
-        product.images = syncedProduct.images;
-      }
-      product.kitProductIds = syncedProduct.kitProductIds || [];
-      product.kitProductId = product.kitProductIds[0] || "";
-      product.discountPercent = syncedProduct.discountPercent || 0;
-      product.isNewArrival = Boolean(syncedProduct.isNewArrival);
-      product.isComingSoon = Boolean(syncedProduct.isComingSoon);
-      product.sizeText = product.sizes.length ? "" : "уточнить наличие";
-      product.whatsappText = buildProductMessage(product);
-
-      populateCatalogCard(opener, product, productCode);
-      if (catalogGrid) catalogGrid.insertBefore(favoriteTile(opener, productCode, product.title), catalogEmpty);
-    });
 
     const hasDiscounts = Object.values(catalogProducts).some((product) => (product.discountPercent || 0) > 0);
     const hasNewArrivals = Object.values(catalogProducts).some((product) => product.isNewArrival);
@@ -3498,7 +2351,7 @@ if (productModal) {
       const order = Array.isArray(catalogPayload.catalogOrder) ? catalogPayload.catalogOrder : [];
       catalogDisplayRanks = new Map(order.map((code, index) => [code, index]));
       if (favoritesGrid) {
-        initFavoritesPage(catalogSync);
+        initFavoritesPage();
       } else {
         syncCatalogBrandOptions();
         applyCatalogFilter();
@@ -3522,15 +2375,7 @@ if (productModal) {
     return catalogSync;
   };
 
-  const findProductByCode = (productCode) => {
-    const normalizedCode = normalizeProductCode(productCode);
-
-    if (!normalizedCode) {
-      return null;
-    }
-
-    return Object.values(catalogProducts).find((product) => normalizeProductCode(product.productCode || product.sku || "") === normalizedCode) || null;
-  };
+  const findProductByCode = code => catalogProducts[normalizeProductCode(code)] || null;
 
   const renderProductKit = (product) => {
     if (!productKit || !productKitList) {
@@ -3843,7 +2688,6 @@ if (productModal) {
     if (product) openProduct(product, getProductOpener(requestedProductCode));
   };
 
-  productOpeners.forEach(bindCatalogProductOpener);
 
   productCart?.addEventListener("click", addCurrentProductToCart);
   productWhatsapp?.addEventListener("click", async () => {

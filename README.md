@@ -1,16 +1,36 @@
 # Aquamuse
 
-Static website for Aquamuse, ready for GitHub Pages.
+Витрина [aquamuse.store](https://aquamuse.store/) публикуется через GitHub Pages из ветки main.
 
-## Publish on GitHub Pages
+## Каталог
 
-1. Create a new public GitHub repository.
-2. Upload all files from this folder to the repository root.
-3. Open `Settings -> Pages`.
-4. In `Build and deployment`, choose:
-   - Source: `Deploy from a branch`
-   - Branch: `main`
-   - Folder: `/root`
-5. Save and wait for GitHub to publish the site.
+Товары, цены, размеры, остатки, скидки и порядок карточек меняются в админке.
+Витрина получает JSON из https://admin.aquamuse.store/api/catalog-sync.
+Поля table.cols, table.rows и _json входят в ответ админки. Подключение Google Таблиц не требуется.
+Карточки каталога и избранного создаются в script.js по коду товара.
+Перед оформлением заказа витрина проверяет доступность через /api/order-availability.
 
-After publishing, replace `https://aquamuse.example` in `sitemap.xml` and `index.html` with the real GitHub Pages URL.
+## Публикация
+
+Работайте от свежей origin/main в репозитории https://github.com/kidmann89-boop/aquamuse-site.
+Проверяйте diff и отправляйте в main только файлы задачи без принудительной перезаписи истории.
+После push проверьте [GitHub Actions](https://github.com/kidmann89-boop/aquamuse-site/actions/workflows/pages.yml) и опубликованный сайт.
+
+.github/workflows/pages.yml запускается при push в main, вручную и по расписанию каждые 15 минут.
+Сборка создаёт страницы моделей и подборок, миниатюры и sitemap.xml в _site.
+По расписанию публикация пропускается, если контрольная сумма каталога не изменилась.
+При пустом каталоге сборка останавливается, сохраняя предыдущую публикацию.
+
+## Локальная проверка
+
+Запускайте из корня репозитория с Node.js 22. Папка _site должна отсутствовать перед сборкой.
+
+```sh
+npm ci --prefix .github --no-audit --no-fund
+node --check script.js
+node --test .github/model.test.cjs
+node .github/build.cjs
+node .github/check-photos.cjs
+```
+
+Для повторяемой проверки можно передать путь к сохранённому JSON первым аргументом build.cjs, а новую папку результата вторым.
