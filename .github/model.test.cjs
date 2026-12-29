@@ -83,3 +83,11 @@ test('Cup selection keeps the matching prices without modifying the catalog',()=
   assert.equal(items.get('AQ6').variants.length,2);
   assert.match(cards(selection.items,()=>'', '75F'),/product=AQ6&amp;size=75F/);
 });
+
+test('Admin sends 1 as one percent both in product pages and interactive catalog',()=>{
+  const items=products(feed(row('M',1000,{size_discounts:{M:1}})));
+  assert.equal(items.get('AQ6').variants[0].price,990);
+  const source=fs.readFileSync('script.js','utf8');
+  const parser=vm.runInNewContext(source.slice(source.indexOf('const parseDiscountPercent ='),source.indexOf('const normalizeCatalogProductCode ='))+'\nparseDiscountPercent');
+  assert.deepEqual([1,'1%',0.15,20,95].map(parser),[1,1,15,20,95]);
+});

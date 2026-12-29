@@ -9,7 +9,7 @@
   const money = amount => amount.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' сом';
   function percent(value) {
     const n = parseFloat(text(value).replace(',', '.'));
-    return n > 0 ? Math.min(95, Math.round(n <= 1 ? n * 100 : n)) : 0;
+    return n > 0 ? Math.min(95, Math.round(n < 1 ? n * 100 : n)) : 0;
   }
   function photos(images) {
     return (Array.isArray(images) ? images : []).flatMap(image => {

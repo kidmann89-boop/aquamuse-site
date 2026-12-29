@@ -314,7 +314,7 @@ const parseDiscountPercent = (value) => {
     return 0;
   }
 
-  const percent = number > 0 && number <= 1 ? number * 100 : number;
+  const percent = number > 0 && number < 1 ? number * 100 : number;
   return Math.min(Math.round(percent), 95);
 };
 
