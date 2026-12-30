@@ -1,4 +1,5 @@
 .model { width: min(1100px, 92%); margin: 32px auto 72px; }
+.model [data-fit] { white-space: pre-line; }
 .model nav { margin-bottom: 24px; color: var(--muted); }
 .model article { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(24px,5vw,72px); }
 .model article > div { min-width: 0; overflow-wrap: anywhere; }

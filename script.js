@@ -1199,7 +1199,6 @@ if (productModal) {
   const productFit = productModal.querySelector("[data-product-fit]");
   const productWhatsapp = productModal.querySelector("[data-product-whatsapp]");
   const productCart = productModal.querySelector("[data-product-cart]");
-  const productNote = productModal.querySelector("[data-product-note]");
   let lastFocusedElement = null;
   let currentProduct = null;
   let currentSelectedSize = "";
@@ -2172,7 +2171,6 @@ if (productModal) {
         kitProductIds: [],
         color: "",
         fit: "",
-        note: "",
         discountPercent: 0,
         isNewArrival: false
       };
@@ -2201,8 +2199,7 @@ if (productModal) {
         images: existing.images?.length ? existing.images : images,
         kitProductIds: existing.kitProductIds?.length ? existing.kitProductIds : kitProductIds,
         color: existing.color || syncedJson.color || syncedJson.cvet || syncedJson["цвет"] || "",
-        fit: existing.fit || syncedJson.fit || syncedJson.fit_description || syncedJson.fitDescription || syncedJson.posadka || syncedJson["посадка"] || "",
-        note: existing.note || syncedJson.note || syncedJson.hint || syncedJson.podskazka || syncedJson["подсказка"] || "",
+        fit: existing.fit || syncedJson.fit || syncedJson.fit_description || syncedJson.fitDescription || syncedJson.posadka || syncedJson["посадка"] || syncedJson.note || syncedJson.hint || syncedJson.podskazka || syncedJson["подсказка"] || "",
         discountPercent: Math.max(existing.discountPercent || 0, ...Object.values(nextSizeDiscounts), discountPercent),
         isNewArrival: existing.isNewArrival || isNewArrival,
         isComingSoon: existing.isComingSoon || isComingSoon
@@ -2549,8 +2546,6 @@ if (productModal) {
     renderProductPrice(productPrice, product);
     setText(productColor, product.color);
     setText(productFit, product.fit);
-    const normalizeParagraph = text => String(text || "").trim().replace(/\s+/g, " ");
-    setText(productNote, normalizeParagraph(product.note) === normalizeParagraph(product.fit) ? "" : product.note);
     renderProductSizes(product);
     renderProductThumbs(product);
     productSections.forEach(section => { section.open = false; });

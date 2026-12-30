@@ -42,7 +42,7 @@
           marked(data.coming_soon)) continue;
       if (!items.has(code)) {
         items.set(code, {code, name: text(data.name || get('name')), brand: text(data.brend || data.brand),
-          color: text(data.color), fit: text(data.fit || data.fit_description || data.note),
+          color: text(data.color), fit: String(data.fit || data.fit_description || data.note || "").trim(),
           images: photos(data.images), variants: []});
       }
       const item = items.get(code);

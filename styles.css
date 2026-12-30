@@ -1917,6 +1917,7 @@ body.modal-open {
 .product-description summary::after { content: "+"; font-size: 21px; color: var(--wine); }
 .product-description[open] summary::after { content: "−"; }
 .product-description p { margin: 0 0 14px; }
+[data-product-fit] { white-space: pre-line; overflow-wrap: anywhere; }
 .product-description p:empty { display: none; }
 .product-gallery, .product-details { min-width: 0; }
 .product-thumbs button { flex: 0 0 68px; aspect-ratio: 1; }
