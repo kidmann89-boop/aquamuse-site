@@ -2549,7 +2549,8 @@ if (productModal) {
     renderProductPrice(productPrice, product);
     setText(productColor, product.color);
     setText(productFit, product.fit);
-    setText(productNote, product.note);
+    const normalizeParagraph = text => String(text || "").trim().replace(/\s+/g, " ");
+    setText(productNote, normalizeParagraph(product.note) === normalizeParagraph(product.fit) ? "" : product.note);
     renderProductSizes(product);
     renderProductThumbs(product);
     productSections.forEach(section => { section.open = false; });
