@@ -2,6 +2,23 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+test('canonical follows published products, filters and back navigation', () => {
+  const location = {search:'?category=discounts&size=M&sort=price'};
+  const links = [];
+  let back;
+  const source = fs.readFileSync('catalog-canonical.js','utf8').replace('new Set([])','new Set(["AQ49"])');
+  vm.runInNewContext(source, {URL, URLSearchParams, location,
+    document:{createElement:()=>({}),head:{append:link=>links.push(link)}},
+    window:{addEventListener:(event,fn)=>{assert.equal(event,'popstate');back=fn;}}});
+  const base = 'https://aquamuse.store/';
+  assert.equal(links[0].href, base+'catalog.html');
+  for (const [query, page] of [['?product=aq49&size=M','aq49.html'],['?product=AQ9999','catalog.html'],['','catalog.html']]) {
+    location.search = query;
+    back();
+    assert.equal(links[0].href, base+page);
+  }
+  assert.equal(links.length,1);
+});
 const {products, details, sizeLinks, escape, json} = require('../model.js');
 function row(size, price, options = {}, stock = 1, code = 'AQ6') {
   return {c:[code,size,price+' сом',JSON.stringify({name:'Бра',brend:'Test',...options}),stock].map(v=>({v}))};

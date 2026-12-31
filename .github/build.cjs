@@ -244,7 +244,7 @@ async function build() {
   const links = models.map(i=>'<li><a href="'+page(i.code)+'">'+e(i.brand+' · '+i.name)+' ('+i.code+')</a></li>').join('\n');
   const directory = '<details class="models-index"><summary>Все модели по артикулам</summary><ul>'+links+'</ul></details>';
   if (!template.includes('<div class="catalog-help">')) throw Error('Missing directory anchor');
-  write('catalog.html',template.replace('catalog-canonical.js','catalog-canonical.js?v='+hash.slice(0,12))
+  write('catalog.html',template.replace('catalog-canonical.js','catalog-canonical.js?v='+digest(canonical).slice(0,12))
     .replace('</head>','  <link rel="stylesheet" href="collections.css?v='+collectionVersion+'">\n  <link rel="stylesheet" href="model.css?v='+version+'">\n</head>')
     .replace('<div class="catalog-help">',()=>groupLinks(groups)+directory+'\n      <div class="catalog-help">'));
   for (const file of ['index.html','catalog.html','kontakty.html','razmery.html','podbor-byustgaltera-bishkek.html','korzina.html','izbrannoe.html']) {
