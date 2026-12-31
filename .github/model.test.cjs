@@ -90,6 +90,34 @@ test('Refresh live prices, remove sold offers and handle outages without accepti
 });
 
 const {collections,cards} = require('../collections.js');
+test('Commercial collections show only eligible sizes and published inventory',()=>{
+  const options={name:'Бесшовный бюстгальтер',fit:'Мягкая чашка, кружевной пояс',
+    product_new_arrival:true,size_discounts:{M:20}};
+  const data=feed(row('M',1000,options),row('XL',1500,options),
+    row('XL',500,{name:'Трусы',product_new_arrival:false,new_arrival:true},1,'AQ10'),
+    row('XL',1000,{...options,coming_soon:true},1,'AQ11'));
+  const items=products(data);
+  const groups=new Map(collections(items,data.catalogOrder).map(g=>[g.slug,g.items]));
+  for (const slug of ['novinki','besshovnye-byustgaltery','kruzhevnoe-bele','myagkaya-chashka']) {
+    assert.deepEqual(groups.get(slug).map(i=>i.code),['AQ6']);
+  }
+  assert.deepEqual(groups.get('skidki').map(i=>i.variants),[[{size:'M',price:800}]]);
+  assert.deepEqual(groups.get('byustgaltery-bolshih-razmerov').map(i=>i.variants),[[{size:'XL',price:1500}]]);
+  assert.equal(items.get('AQ6').variants.length,2);
+});
+test('Sets pair bras with available linked bottoms only, keeping individual prices',()=>{
+  const data=feed(row('70D',3000,{related_product_ids:['AQ7','AQ8','AQ9']}),
+    row('M',900,{name:'Трусы'},1,'AQ7'),row('S',800,{name:'Трусы'},0,'AQ8'),row('75D',4000,{},1,'AQ9'));
+  const items=products(data);
+  const sets=()=>collections(items,data.catalogOrder).find(g=>g.slug==='komplekty-belya');
+  const html=cards(sets().items,()=>'', '70D');
+  assert.match(html,/3 000 сом/);
+  assert.match(html,/aq7.html/);
+  assert.match(html,/M — 900 сом/);
+  assert.doesNotMatch(html,/aq[89].html/);
+  items.delete('AQ7');
+  assert.equal(sets(),undefined);
+});
 test('Collections follow admin order, group new brands and exclude depleted inventory',()=>{
   const data=feed(row('70D',5000,{brend:'Новый'}),row('S',900,{name:'Стринги',brend:'НОВЫЙ'},1,'AQ85'),
     row('75G',6000,{brend:'Hidden'},0,'AQ99'));

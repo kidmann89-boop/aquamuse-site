@@ -102,7 +102,7 @@ function renderCollection(group, groups, photos, mediaVersion) {
     <h1>${e(name)} в Бишкеке</h1>
     <p>${e(group.copy)}</p>
     <div class="collection-tools">
-      <label>Размер <select disabled><option value="">Все размеры</option></select></label>
+      <label>${group.slug==='komplekty-belya'?'Размер бюстгальтера':'Размер'} <select disabled><option value="">Все размеры</option></select></label>
       <a href="razmery.html">Узнать свой размер</a>
       <span role="status">Найдено моделей — ${group.items.length}</span>
     </div>

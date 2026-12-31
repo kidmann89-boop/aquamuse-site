@@ -5,6 +5,9 @@
   const brandKey = name => name.normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase('ru');
   const isBottom = i => /трус|стринг|slip|brief|bikini/i.test(i.name);
   const fullCup = v => /^\d+\s*\/?\s*[FGH]$/i.test(v.size);
+  const large = v => /^(?:[2-9]X|X+)L$/i.test(v.size);
+  const description = i => i.name+' '+i.fit;
+  const bra = i => !isBottom(i);
   const categories = [
     ['byustgaltery','Бюстгальтеры','Сравните бюстгальтеры по размеру и цене. Если выбираете между двумя размерами, их можно примерить в шоуруме Aquamuse в Бишкеке.', i=>!isBottom(i)],
     ['trusy','Женские трусы','Выберите размер, чтобы посмотреть трусы в наличии и цену каждой модели. В коллекции встречаются и буквенные, и числовые размеры.', isBottom],
@@ -12,8 +15,17 @@
       i=>!isBottom(i) && /для (?:беременных и )?корм(?:ления|ящих)/i.test(i.name+' '+i.fit)],
     ['bez-kostochek','Бюстгальтеры без косточек','Бюстгальтеры и мягкие топы без косточек. Обратите внимание на ширину пояса и форму чашек. Посадку можно сравнить на примерке.',
       i=>!isBottom(i) && /без косточек/i.test(i.name+' '+i.fit)],
-    ['chashki-f-g-h','Бюстгальтеры с чашками F, G и H','Здесь показаны только доступные размеры с чашками F, G и H. Выберите обхват и чашку, чтобы увидеть цену именно своего размера.',
-      i=>!isBottom(i) && i.variants.some(fullCup)]
+    ['chashki-f-g-h','Бюстгальтеры с чашками F, G и H','Если подбираете бюстгальтер для большой груди, сверяйте букву чашки вместе с обхватом под грудью. Например, у 70F и 75F объём чашки разный. Выберите свой размер, чтобы сравнить цены.',bra,fullCup],
+    ['byustgaltery-bolshih-razmerov','Бюстгальтеры больших размеров','Здесь собраны модели с маркировкой XL и больше. Если на вашем бюстгальтере указан обхват и буква чашки, посмотрите также подборку F, G и H.',bra,large],
+    ['kruzhevnoe-bele','Кружевное бельё','Бюстгальтеры и трусы с кружевом в Бишкеке. В описании модели можно уточнить, где расположено кружево — на чашках, поясе или боковых вставках.',
+      i=>/кружев/i.test(description(i)) && !/без кружева|без кружевных/i.test(description(i))],
+    ['myagkaya-chashka','Бюстгальтеры с мягкой чашкой','Сравните мягкие чашки из сетки и кружева. Если важна посадка без косточек, проверьте конструкцию в описании модели. У мягкой чашки тоже могут быть косточки.',
+      i=>bra(i) && /мягк(?:ая|ой|ую|ие|ими) (?:(?:кружевн|сетчат|прозрачн)[а-яё]+ )?чашк/i.test(description(i))],
+    ['besshovnye-byustgaltery','Бесшовные бюстгальтеры','Бесшовные бюстгальтеры для ношения под облегающей одеждой. Сравните доступные размеры и проверьте на примерке, как прилегают края чашек.',
+      i=>bra(i) && /бесшовн(?:ый|ые|ое|ая) (?:бра|топ|бюстгальтер|бель[её])|(?:бра|топ|бюстгальтер) бесшовный/i.test(description(i))],
+    ['skidki','Женское бельё со скидкой','Цены уже указаны со скидкой. У одной модели скидка может действовать только на отдельные размеры. Выберите размер, чтобы увидеть предложения именно для него.',
+      ()=>true,(v,i)=>i.discountedSizes.includes(v.size)],
+    ['novinki','Новинки нижнего белья','Новые поступления Aquamuse в Бишкеке. Выберите размер, чтобы сравнить модели в наличии и узнать цену перед примеркой.',i=>i.isNew]
   ];
   const brands = new Map([
     ['melle',['melle','Melle','Сравните модели Melle по цвету и посадке. Чтобы подобрать комплект, откройте карточку и посмотрите, какие модели к нему подходят.']],
@@ -26,10 +38,15 @@
     const ranks = new Map((Array.isArray(order)?order:[]).map((code, index)=>[code,index]));
     const sorted = [...items.values()].sort((a,b)=>(ranks.get(a.code)??Infinity)-(ranks.get(b.code)??Infinity) ||
       Number(b.code.slice(2))-Number(a.code.slice(2)));
-    const groups = categories.map(([slug,name,copy,match])=>({
-      slug,name,copy,items:sorted.filter(match).map(i=>slug==='chashki-f-g-h'
-        ? {...i,variants:i.variants.filter(fullCup)} : i)
+    const groups = categories.map(([slug,name,copy,match,variant])=>({
+      slug,name,copy,items:sorted.filter(match).map(i=>variant
+        ? {...i,variants:i.variants.filter(v=>variant(v,i))} : i).filter(i=>i.variants.length)
     })).filter(g=>g.items.length);
+    const sets = sorted.filter(bra).map(i=>({...i,
+      bottoms:sorted.filter(b=>isBottom(b) && i.related.includes(b.code))
+    })).filter(i=>i.bottoms.length);
+    if (sets.length) groups.push({slug:'komplekty-belya',name:'Комплекты нижнего белья',
+      copy:'Выберите размер бюстгальтера, затем подберите к нему трусы из списка под карточкой. Верх и низ продаются отдельно. Для каждой вещи указаны свои цена и размеры.',items:sets});
     const labels = new Map();
     for (const i of sorted) {
       const key = brandKey(i.brand);
@@ -56,14 +73,21 @@
       const min=Math.min(...prices), max=Math.max(...prices);
       const range=(min===max?'':'от ')+money(min);
       const original=item.images[0] || 'assets/logo-aquamuse.svg';
-      const href=size || (published && !published.has(item.code))
-        ? 'catalog.html?product='+item.code+(size?'&size='+encodeURIComponent(size):'')
-        : page(item.code);
+      const link=(code,selected='')=>selected || (published && !published.has(code))
+        ? 'catalog.html?product='+code+(selected?'&size='+encodeURIComponent(selected):'')
+        : page(code);
+      const href=link(item.code,size);
+      const matches=(item.bottoms || []).map(b=>{
+        const prices=b.variants.map(v=>v.price);
+        return '<a class="set-bottom" href="'+e(link(b.code))+'">'+e(b.name)+
+          '<small>'+e(b.variants.map(v=>v.size).join(' · '))+' — '+
+          (new Set(prices).size>1?'от ':'')+money(Math.min(...prices))+'</small></a>';
+      }).join('');
       return '<li><a href="'+e(href)+'"><img src="'+e(thumb(original) || original)+
         '" data-original="'+e(original)+'" alt="'+e(item.brand+' · '+item.name)+
         '" loading="'+(index<4?'eager':'lazy')+'" decoding="async"><span>'+e(item.brand)+
         '</span><h2>'+e(item.name)+'</h2><strong>'+range+'</strong><small>'+
-        e(variants.map(v=>v.size).join(' · '))+'</small></a></li>';
+        e(variants.map(v=>v.size).join(' · '))+'</small></a>'+matches+'</li>';
     }).join('\n');
   }
   if (server) { module.exports={collections,cards}; return; }

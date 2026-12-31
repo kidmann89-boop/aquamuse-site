@@ -12,6 +12,7 @@
 .collection li span { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
 .collection li h2 { font: 400 16px/1.4 var(--body-font); margin: 6px 0; }
 .collection li strong { color: var(--wine); }
+.collection li .set-bottom { border-top: 1px solid var(--line); margin-top: 12px; padding: 12px 4px 0; color: var(--wine); font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
 .collection li small { display: block; color: var(--muted); margin-top: 6px; }
 .collection aside { background: var(--soft); border-radius: 12px; padding: 24px; }
 .collection aside p { margin: 4px 0 10px; }

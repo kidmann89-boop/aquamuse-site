@@ -43,9 +43,12 @@
       if (!items.has(code)) {
         items.set(code, {code, name: text(data.name || get('name')), brand: text(data.brend || data.brand),
           color: text(data.color), fit: String(data.fit || data.fit_description || data.note || "").trim(),
-          images: photos(data.images), variants: []});
+          images: photos(data.images), variants: [], discountedSizes: [], isNew:false,
+          related: Array.isArray(data.related_product_ids) ? data.related_product_ids : []});
       }
       const item = items.get(code);
+      item.isNew ||= data.product_new_arrival !== undefined ? marked(data.product_new_arrival) :
+        marked(get('novoe_postuplenie')) || marked(data.has_new_arrival || data.novoe_postuplenie || data.new_arrival);
       const size = text(get('available_sizes'));
       if (!item.name || !size || size.includes(',')) throw Error('Unexpected variant ' + code);
       const amount = text(data.size_prices?.[size] ?? get('price')).replace(/\s|сом|KGS/gi, '');
@@ -56,6 +59,7 @@
       const existing = item.variants.find(v => v.size === size);
       if (existing && price !== existing.price) throw Error('Conflicting prices for ' + code);
       if (!existing) item.variants.push({size, price});
+      if (discount && !item.discountedSizes.includes(size)) item.discountedSizes.push(size);
     }
     if (payload.catalogOrder.some(code => !seen.has(code)) || (!rows.length && !payload.catalogOrder.length && !payload.soldOut?.length)) throw Error('Incomplete catalog');
     return items;
