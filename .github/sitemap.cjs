@@ -31,7 +31,11 @@ function updateSitemap(xml, previous, loadPage, previousHome = '', today = new D
     assert(!/name="robots"[^>]*noindex/i.test(html), 'Excluded page: ' + file);
     if (html.includes('id="model-schema"') || html.includes('id="collection-schema"')) {
       assert(html.includes('<link rel="canonical" href="' + url + '">'), 'Missing canonical: ' + file);
-      assert(catalog.includes('href="' + url + '"'), 'Missing catalog link: ' + file);
+      const soldOut = html.includes('<div data-purchase hidden>');
+      assert.equal(catalog.includes('href="' + url + '"'), !soldOut, 'Incorrect catalog link: ' + file);
+      if (soldOut) {
+        assert(html.includes('https://schema.org/OutOfStock') && !html.includes('catalog.html?product='), file);
+      }
       if (html.includes('id="collection-schema"')) {
         assert(home.includes('href="' + url + '"'), 'Missing home link: ' + file);
       }

@@ -265,7 +265,8 @@ if (catalogHeading) {
 }
 
 const requestCatalogPayload = async () => {
-  const response = await fetch(CATALOG_SYNC_URL, {
+  const url = document.querySelector('main[data-model]') ? CATALOG_SYNC_URL + '?seo=1' : CATALOG_SYNC_URL;
+  const response = await fetch(url, {
     cache: "no-store",
     signal: AbortSignal.timeout(60000)
   });

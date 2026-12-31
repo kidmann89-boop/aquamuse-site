@@ -57,13 +57,35 @@
       if (existing && price !== existing.price) throw Error('Conflicting prices for ' + code);
       if (!existing) item.variants.push({size, price});
     }
-    if (payload.catalogOrder.some(code => !seen.has(code)) || (!rows.length && !payload.catalogOrder.length)) throw Error('Incomplete catalog');
+    if (payload.catalogOrder.some(code => !seen.has(code)) || (!rows.length && !payload.catalogOrder.length && !payload.soldOut?.length)) throw Error('Incomplete catalog');
     return items;
+  }
+
+  function soldOutProducts(payload) {
+    const result = new Map();
+    for (const row of payload.soldOut || []) {
+      if (!/^AQ\d+$/.test(row.code) || !text(row.name) || result.has(row.code) ||
+          payload.catalogOrder.includes(row.code)) throw Error('Invalid sold-out model');
+      result.set(row.code, {...row, images:photos(row.images), soldOut:true, variants:[]});
+    }
+    return result;
   }
 
   function details(item) {
     const {code, name, brand, color, images, variants} = item;
     const title = [brand, name].filter(Boolean).join(' · ');
+    if (item.soldOut) {
+      const url = page(code);
+      const summary = title + '. Временно нет в наличии. Посмотрите другие модели Aquamuse в Бишкеке.';
+      const schema = {
+        '@context':'https://schema.org', '@type':'Product', '@id':url+'#product',
+        url, name, sku:code, image:images, description:item.fit || summary,
+        brand:brand ? {'@type':'Brand',name:brand} : undefined, color:color || undefined,
+        offers:{'@type':'Offer', availability:'https://schema.org/OutOfStock', url,
+          price:item.price || undefined, priceCurrency:item.price ? 'KGS' : undefined}
+      };
+      return {title, summary, schema};
+    }
     const prices = variants.map(v => v.price);
     const low = Math.min(...prices), high = Math.max(...prices);
     const range = low === high ? money(low) : money(low) + ' – ' + money(high);
@@ -83,7 +105,17 @@
     };
     return {title, range, summary, schema};
   }
-  const api = {escape, json, page, products, details, money, sizeLinks};
+  function purchase(item, range) {
+    if (item.soldOut) return '';
+    return `<p data-price>${range}</p>
+          <h2>Выберите размер</h2>
+          <p>Откроется карточка с фотографиями и выбранным размером.</p>
+          <div data-sizes>${sizeLinks(item)}</div>
+          <a class="button primary" href="catalog.html?product=${item.code}">Все фото и заказ</a>
+          <a class="size-help" href="razmery.html">Как узнать свой размер?</a>`;
+  }
+  const unavailable = 'Временно нет в наличии';
+  const api = {escape, json, page, products, soldOutProducts, details, money, sizeLinks, purchase, unavailable};
   if (typeof document === 'undefined') { module.exports = api; return; }
   if (document.currentScript?.hasAttribute('data-collections')) { window.aquamuseModels = api; return; }
 
@@ -97,7 +129,7 @@
     notice.textContent = message;
   }
   getCatalogSyncPayload().then(payload => {
-    const item = products(payload).get(code);
+    const item = products(payload).get(code) || soldOutProducts(payload).get(code);
     if (!item) {
       disable('Этой модели сейчас нет в продаже. Посмотрите другие модели в каталоге.');
       const robots = document.createElement('meta');
@@ -111,7 +143,7 @@
     if (main.dataset.sources === json(item.images)) {
       current.schema.image = JSON.parse(schema.textContent).image;
     }
-    document.title = current.title + ' — купить в Бишкеке | Aquamuse ' + code;
+    document.title = current.title + (item.soldOut ? ' — Бишкек' : ' — купить в Бишкеке') + ' | Aquamuse ' + code;
     document.querySelector('meta[name="description"]').content = current.summary;
     if (schema.textContent === json(current.schema)) return;
     schema.textContent = json(current.schema);
@@ -119,8 +151,10 @@
     main.querySelector('[data-brand]').textContent = item.brand;
     main.querySelector('[data-fit]').textContent = item.fit;
     main.querySelector('[data-color]').textContent = item.color;
-    main.querySelector('[data-price]').textContent = current.range;
-    main.querySelector('[data-sizes]').innerHTML = sizeLinks(item);
+    const controls = main.querySelector('[data-purchase]');
+    controls.hidden = !!item.soldOut;
+    controls.innerHTML = purchase(item, current.range);
+    notice.textContent = item.soldOut ? unavailable : '';
     const image = main.querySelector('[data-photo]');
     image.src = current.schema.image[0] || 'assets/logo-aquamuse.svg';
     image.alt = current.title;

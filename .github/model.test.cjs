@@ -53,7 +53,17 @@ test('Refresh live prices, remove sold offers and handle outages without accepti
     return nodes;
   }
   const live=await render(feed(row('M',1200)));
-  assert.equal(live['[data-price]'].textContent,'1 200 сом');
+  assert.match(live['[data-purchase]'].innerHTML,/data-price>1 200 сом/);
+  const soldOut = [{code:'AQ6',name:'Бра',images:[],price:1200}];
+  const empty = {...feed(),soldOut};
+  assert.equal(products(empty).size,0);
+  const archived = await render(empty);
+  assert.equal(archived.robots,undefined);
+  assert.equal(archived['[data-purchase]'].hidden,true);
+  assert.equal(archived['[data-purchase]'].innerHTML,'');
+  assert.match(archived['#model-status'].textContent,/нет в наличии/);
+  assert.equal(JSON.parse(archived['#model-schema'].textContent).offers.availability,'https://schema.org/OutOfStock');
+  assert.equal(live['[data-purchase]'].hidden,false);
   const removed=await render(feed(row('S',700,{},1,'AQ7')));
   assert.equal(removed.robots.content,'noindex');
   for(const nodes of [removed,await render(null)]) {

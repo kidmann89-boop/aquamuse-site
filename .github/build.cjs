@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {createHash} = require('node:crypto');
-const {escape: e, json, page, products, details, sizeLinks} = require('../model.js');
+const {escape: e, json, page, products, soldOutProducts, details, purchase, unavailable} = require('../model.js');
 const read = name => fs.readFileSync(name,'utf8').replaceAll('\r\n','\n');
 const digest = value => createHash('sha256').update(value).digest('hex');
 const site = 'https://aquamuse.store/';
@@ -11,6 +11,7 @@ const footer = template.match(/<footer class="site-footer">[\s\S]*?<\/footer>/)[
 const scripts = template.match(/<script defer[^>]+src="(?:script|analytics)\.js[^"]*"><\/script>/g);
 if (scripts?.length !== 2) throw Error('Check storefront template');
 const version = digest(read('model.js') + read('model.css')).slice(0,12);
+const modelScripts = scripts.join('\n  ').replace(/script\.js\?v=[^"]+/, 'script.js?v='+digest(read('script.js')).slice(0,12));
 
 function meta({title,summary,image,alt,product=false,square=false}) {
   return [
@@ -131,7 +132,7 @@ function render(item, photos, groups) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${e(title)} — купить в Бишкеке | Aquamuse ${code}</title>
+  <title>${e(title)} — ${item.soldOut ? 'Бишкек' : 'купить в Бишкеке'} | Aquamuse ${code}</title>
   <meta name="description" content="${e(summary)}">
   <link rel="canonical" href="${page(code)}">
   <meta property="og:type" content="product">
@@ -144,13 +145,13 @@ function render(item, photos, groups) {
   ${template.match(/<link rel="stylesheet" href="styles\.css[^"]*">/)[0]}
   <link rel="stylesheet" href="model.css?v=${version}">
   <script type="application/ld+json" id="model-schema">${json(schema)}</script>
-  ${scripts.join('\n  ')}
+  ${modelScripts}
   <script defer src="model.js?v=${version}"></script>
 </head>
 <body>
   ${header}
   <main class="model" data-model="${code}" data-sources="${e(json(images))}">
-    <nav aria-label="Навигация по каталогу"><a href="catalog.html">← Каталог белья</a> / ${parents} / ${code}</nav>
+    <nav aria-label="Навигация по каталогу"><a href="catalog.html">← Каталог белья</a> / ${parents ? parents+' / ' : ''}${code}</nav>
     <article>
       <img data-photo src="${e(image)}" alt="${e(title)}" fetchpriority="high">
       <div>
@@ -158,15 +159,10 @@ function render(item, photos, groups) {
         <h1>${e(name)}</h1>
         <p data-color>${e(color)}</p>
         <p data-fit>${e(fit)}</p>
-        <div data-purchase>
-          <p data-price>${range}</p>
-          <h2>Выберите размер</h2>
-          <p>Откроется карточка с фотографиями и выбранным размером.</p>
-          <div data-sizes>${sizeLinks(item)}</div>
-          <a class="button primary" href="catalog.html?product=${code}">Все фото и заказ</a>
-          <a class="size-help" href="razmery.html">Как узнать свой размер?</a>
+        <div data-purchase${item.soldOut ? ' hidden' : ''}>
+          ${purchase(item,range)}
         </div>
-        <p id="model-status" role="status"></p>
+        <p id="model-status" role="status">${item.soldOut ? unavailable : ''}</p>
         <aside><strong>Примерка в Бишкеке</strong>
           <p>Craft Shop, ул. Медерова, 44/1 · 10:00–20:00</p>
           <a href="kontakty.html">Контакты и запись на примерку</a>
@@ -187,13 +183,15 @@ async function download(url) {
 
 async function build() {
   const source = process.argv[2] ? read(process.argv[2]) :
-    await download('https://admin.aquamuse.store/api/catalog-sync');
+    await download('https://admin.aquamuse.store/api/catalog-sync?seo=1');
   const payload = JSON.parse(source);
+  if (!process.argv[2] && !Array.isArray(payload.soldOut)) throw Error('Missing sold-out feed');
   const items = products(payload);
   const groups = collections(items,payload.catalogOrder);
-  if (!items.size) throw Error('Empty catalog, retain previous deployment');
   const models = [...items.values()].sort((a,b)=>a.code.localeCompare(b.code,'en',{numeric:true}));
-  const hash = digest(JSON.stringify([models,payload.catalogOrder]));
+  const pages = [...models, ...soldOutProducts(payload).values()];
+  if (!pages.length) throw Error('Empty catalog, retain previous deployment');
+  const hash = digest(JSON.stringify([pages,payload.catalogOrder]));
   const marker = '<!-- catalog ' + hash + ' -->';
   let live = '';
   if (process.env.GITHUB_ACTIONS) {
@@ -221,17 +219,17 @@ async function build() {
     fs.cpSync(file,path.join(dir,file),{recursive:true});
   }
   const {preparePhotos} = require('./photos.cjs');
-  const {photos, failures} = await preparePhotos(models,dir);
+  const {photos, failures} = await preparePhotos(pages,dir);
   const thumbs = models.flatMap(i=>i.images).filter(src=>photos.has(src))
     .map(src=>[src,photos.get(src).thumb.slice(site.length)]);
   const manifest = 'window.aquamusePhotos = new Map('+json(thumbs)+');\n' +
     'window.aquamusePages = new Set('+json(models.map(i=>i.code))+');\n';
   const mediaVersion = digest(manifest+read('script.js')).slice(0,12);
   write('photos.js',manifest);
-  for (const item of models) write(item.code.toLowerCase()+'.html',render(item,photos,groups));
+  for (const item of pages) write(item.code.toLowerCase()+'.html',render(item,photos,groups));
   for (const group of groups) write(group.slug+'.html',renderCollection(group,groups,photos,mediaVersion));
   const collectionUrls = groups.map(g=>'  <url><loc>'+groupUrl(g)+'</loc></url>').join('\n');
-  const urls = models.map(i=>{
+  const urls = pages.map(i=>{
     const images = [...new Set(i.images.map(src=>photos.get(src)?.full).filter(Boolean))];
     return '  <url><loc>'+page(i.code)+'</loc>'+images.map(url=>
       '<image:image><image:loc>'+e(url)+'</image:loc></image:image>').join('')+'</url>';
@@ -239,7 +237,7 @@ async function build() {
   const map = read('sitemap.xml').replace('<urlset ', '<urlset xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" ');
   if (!map.includes('</urlset>')) throw Error('Invalid sitemap template');
   const sitemap = map.replace('</urlset>',urls+'\n'+collectionUrls+'\n'+(failures ? '<!-- retry photos -->' : marker)+'\n</urlset>');
-  const codes = models.map(i=>i.code);
+  const codes = pages.map(i=>i.code);
   const canonical = read('catalog-canonical.js').replace('new Set([])', 'new Set('+json(codes)+')');
   if (!canonical.includes(json(codes))) throw Error('Missing canonical manifest');
   write('catalog-canonical.js',canonical);
