@@ -35,7 +35,7 @@ jobs:
       - name: Install pinned image converter
         run: npm ci --prefix .github --no-audit --no-fund
       - name: Test catalog conversion
-        run: node --test .github/model.test.cjs
+        run: node --test .github/model.test.cjs .github/discovery.test.cjs
       - name: Build storefront and product pages from public inventory
         id: build
         run: node .github/build.cjs
@@ -51,3 +51,7 @@ jobs:
         if: steps.build.outputs.unchanged != 'true'
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Notify IndexNow after publication
+        if: steps.deployment.outcome == 'success'
+        continue-on-error: true
+        run: node .github/indexnow.cjs

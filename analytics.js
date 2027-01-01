@@ -11,14 +11,26 @@
   }
 
   let pageReferrer = "";
+  let sourceHost = "";
   if (document.referrer) {
-    const referrer = new URL(document.referrer);
-    if (referrer.origin === location.origin) {
-      referrer.search = "";
-      referrer.hash = "";
+    try {
+      const referrer = new URL(document.referrer);
+      if (["http:", "https:"].includes(referrer.protocol)) {
+        sourceHost = referrer.hostname;
+        pageReferrer = referrer.origin + (referrer.origin === location.origin ? referrer.pathname : "/");
+      }
+    } catch {
+      // Ignore malformed referrers from in-app browsers.
     }
-    pageReferrer = referrer.href;
   }
+  const sources = {
+    chatgpt:["chatgpt.com","chat.openai.com"], gemini:["gemini.google.com"],
+    perplexity:["perplexity.ai"], copilot:["copilot.microsoft.com"],
+    claude:["claude.ai"], deepseek:["chat.deepseek.com"], grok:["grok.com"]
+  };
+  const campaign = (currentParameters.get("utm_source") || "").trim().toLowerCase();
+  const aiSource = Object.keys(sources).find(name=>campaign===name || sources[name].some(domain=>
+    campaign===domain || sourceHost===domain || sourceHost.endsWith("."+domain)));
 
   window.dataLayer = window.dataLayer || [];
   window.gtag = window.gtag || function () {
@@ -58,10 +70,20 @@
   window.ym(metricaId, "hit", pageLocation.href, { referer: pageReferrer });
   loadAnalyticsTag("https://mc.yandex.ru/metrika/tag.js?id=" + metricaId);
 
-  const goal = (name, params) => window.ym(metricaId, "reachGoal", name, params);
+  if (aiSource) {
+    window.gtag("event","ai_referral",{ai_source:aiSource});
+    window.ym(metricaId,"params",{ai_source:aiSource});
+  }
+  const goal = (name, params) => {
+    window.ym(metricaId, "reachGoal", name, params);
+    window.gtag("event",name,params || {});
+  };
   window.aquamuseAnalytics = {
     goal,
     addToCart(item) {
+      window.gtag("event","add_to_cart",{
+        items:[{item_id:item.productCode,item_name:item.title,quantity:1}]
+      });
       ecommerce.push({
         ecommerce: {
           currencyCode: "KGS",
@@ -83,7 +105,7 @@
 
     if (protocol === "tel:" || protocol === "mailto:") {
       goal("contact_click", { channel: protocol === "tel:" ? "phone" : "email" });
-    } else if (link.matches(".contact-card") && hostname === "2gis.kg") {
+    } else if (hostname === "2gis.kg") {
       goal("contact_click", { channel: "map" });
     } else if (hostname === "www.instagram.com" || hostname === "instagram.com") {
       goal("contact_click", { channel: "instagram" });

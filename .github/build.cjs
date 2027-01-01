@@ -2,7 +2,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {createHash} = require('node:crypto');
 const {escape: e, json, page, products, soldOutProducts, details, purchase, unavailable} = require('../model.js');
-const read = name => fs.readFileSync(name,'utf8').replaceAll('\r\n','\n');
+const analyticsVersion = createHash('sha256').update(fs.readFileSync('analytics.js')).digest('hex').slice(0,12);
+const read = name => fs.readFileSync(name,'utf8').replaceAll('\r\n','\n')
+  .replace(/analytics\.js\?v=[a-z0-9-]+/gi,'analytics.js?v='+analyticsVersion);
 const digest = value => createHash('sha256').update(value).digest('hex');
 const site = 'https://aquamuse.store/';
 const template = read('catalog.html');
@@ -293,7 +295,21 @@ async function build() {
   // The first migration adds category links to the home page.
   const previousHome = live && !live.includes('<!-- content ')
     ? await download(site).catch(() => '') : '';
-  write('sitemap.xml',updateSitemap(sitemap,live,loadPage,previousHome));
+  const indexNow = require('./indexnow.cjs');
+  const published = updateSitemap(sitemap,live,loadPage,previousHome)
+    .replace('</urlset>',indexNow.marker+'\n</urlset>');
+  write('sitemap.xml',published);
+  write(indexNow.key+'.txt',indexNow.key);
+  if (process.env.GITHUB_ACTIONS) {
+    try {
+      const batch=indexNow.changes(live,published);
+      if (!live) console.warn('::warning::No baseline sitemap for IndexNow');
+      fs.writeFileSync('indexnow-urls.json',JSON.stringify(batch));
+      console.log('IndexNow batch:',batch.length);
+    } catch (error) {
+      console.warn('::warning::IndexNow skipped: '+error.message);
+    }
+  }
   console.log('Built',items.size,'models and',models.reduce((n,i)=>n+i.variants.length,0),'offers');
 }
 build().catch(error => {console.error(error);process.exitCode=1;});
