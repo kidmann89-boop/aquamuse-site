@@ -7,7 +7,9 @@ const digest = value => createHash('sha256').update(value).digest('hex');
 const site = 'https://aquamuse.store/';
 const template = read('catalog.html');
 const header = template.match(/<header class="site-header">[\s\S]*?<\/header>/)[0];
-const footer = template.match(/<footer class="site-footer">[\s\S]*?<\/footer>/)[0];
+const withGuideLink = html=>html.replace(/(<footer class="site-footer">[\s\S]*?<nav[^>]*>)/,
+  '$1<a href="sovety.html">Советы по выбору белья</a>');
+const footer = withGuideLink(template.match(/<footer class="site-footer">[\s\S]*?<\/footer>/)[0]);
 const scripts = template.match(/<script defer[^>]+src="(?:script|analytics)\.js[^"]*"><\/script>/g);
 if (scripts?.length !== 2) throw Error('Check storefront template');
 const version = digest(read('model.js') + read('model.css')).slice(0,12);
@@ -238,6 +240,10 @@ async function build() {
   for (const item of pages) write(item.code.toLowerCase()+'.html',render(item,photos,groups));
   for (const group of groups) write(group.slug+'.html',renderCollection(group,groups,photos,mediaVersion));
   const collectionUrls = groups.map(g=>'  <url><loc>'+groupUrl(g)+'</loc></url>').join('\n');
+  const guidesXml = require('./guides.cjs').guides({
+    write,groups,header,footer,scripts:modelScripts,meta,version:digest(read('guides.css')).slice(0,12),
+    style:template.match(/<link rel="stylesheet" href="styles\.css[^"]*">/)[0]
+  });
   const urls = pages.map(i=>{
     const images = [...new Set(i.images.map(src=>photos.get(src)?.full).filter(Boolean))];
     return '  <url><loc>'+page(i.code)+'</loc>'+images.map(url=>
@@ -245,7 +251,7 @@ async function build() {
   }).join('\n');
   const map = read('sitemap.xml').replace('<urlset ', '<urlset xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" ');
   if (!map.includes('</urlset>')) throw Error('Invalid sitemap template');
-  const sitemap = map.replace('</urlset>',urls+'\n'+collectionUrls+'\n'+(failures ? '<!-- retry photos -->' : marker)+'\n</urlset>');
+  const sitemap = map.replace('</urlset>',urls+'\n'+collectionUrls+'\n'+guidesXml+'\n'+(failures ? '<!-- retry photos -->' : marker)+'\n</urlset>');
   const codes = pages.map(i=>i.code);
   const canonical = read('catalog-canonical.js').replace('new Set([])', 'new Set('+json(codes)+')');
   if (!canonical.includes(json(codes))) throw Error('Missing canonical manifest');
@@ -257,7 +263,7 @@ async function build() {
     .replace('</head>','  <link rel="stylesheet" href="collections.css?v='+collectionVersion+'">\n  <link rel="stylesheet" href="model.css?v='+version+'">\n</head>')
     .replace('<div class="catalog-help">',()=>groupLinks(groups)+directory+'\n      <div class="catalog-help">'));
   for (const file of ['index.html','catalog.html','kontakty.html','razmery.html','podbor-byustgaltera-bishkek.html','korzina.html','izbrannoe.html']) {
-    let html = read(path.join(dir,file));
+    let html = withGuideLink(read(path.join(dir,file)));
     if (!['korzina.html','izbrannoe.html'].includes(file)) html = pageMeta(html,file);
     if (['index.html','catalog.html','korzina.html','izbrannoe.html'].includes(file)) {
       html = html.replace(/<script defer[^>]*src="script\.js\?v=[^"]+"/,tag =>

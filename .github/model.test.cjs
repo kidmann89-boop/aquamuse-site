@@ -91,6 +91,27 @@ test('Refresh live prices, remove sold offers and handle outages without accepti
 
 const {collections,cards} = require('../collections.js');
 const {homeLinks,related}=require('./home.cjs');
+test('Guide pages are linked, canonical and usable even without inventory',()=>{
+  const articles=require('./articles.cjs');
+  const {guides}=require('./guides.cjs');
+  const files=new Map();
+  const xml=guides({groups:[],header:'',footer:'',scripts:'',style:'',version:'v',meta:()=>'',write:(name,html)=>files.set(name,html)});
+  assert.equal(files.size,9);
+  const hub=files.get('sovety.html');
+  for(const a of articles) {
+    const file=a.slug+'.html',url='https://aquamuse.store/'+file;
+    const html=files.get(file);
+    assert(hub.includes('href="'+file+'"'));
+    assert(xml.includes('<loc>'+url+'</loc>'));
+    assert(html.includes('rel="canonical" href="'+url+'"'));
+    const schema=JSON.parse(html.match(/id="guide-schema">(.+?)<\/script>/s)[1]);
+    assert.equal(schema['@type'],'Article');
+    assert.equal(schema.headline,a.title);
+    assert.equal(schema.url,url);
+    assert(!html.includes('undefined') && !html.includes('<aside>'));
+    for(const id of a.more)assert(html.includes('href="'+articles[id].slug+'.html"'));
+  }
+});
 test('Fit notes match reviewed descriptions only, including after live admin edits',()=>{
   const notes=require('./fit-notes.json');
   const {publicFit}=require('./fit.cjs');
