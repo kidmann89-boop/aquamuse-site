@@ -90,6 +90,27 @@ test('Refresh live prices, remove sold offers and handle outages without accepti
 });
 
 const {collections,cards} = require('../collections.js');
+const {homeLinks,related}=require('./home.cjs');
+test('Home links require available models and actual categories',()=>{
+  const data=feed(row('M',900,{name:'Бра <модель>',images:['cover.jpg']},1,'AQ29'),
+    row('S',700,{images:['cover.jpg']},0,'AQ115'));
+  const items=products(data);
+  const render=()=>homeLinks(fs.readFileSync('index.html','utf8'),collections(items,data.catalogOrder),
+    items,new Map([['https://aquamuse.store/cover.jpg',{thumb:'thumb.jpg'}]]));
+  const html=render();
+  assert.match(html,/data-pick="AQ29" href="https:\/\/aquamuse.store\/aq29.html"/);
+  assert.match(html,/&lt;модель&gt;/);
+  assert.match(html,/byustgaltery\.html/);
+  assert.doesNotMatch(html,/aq115\.html|skidki\.html/);
+  items.clear();
+  assert.doesNotMatch(render(),/shop-picks|byustgaltery\.html/);
+});
+test('Related navigation requires shared models and excludes the current collection',()=>{
+  const data=feed(row('70F',900,{fit:'Мягкая чашка без косточек'}),row('S',500,{name:'Трусы кружевные'},1,'AQ9'));
+  const groups=collections(products(data),data.catalogOrder);
+  assert.deepEqual(related(groups,groups.find(g=>g.slug==='chashki-f-g-h')).map(g=>g.slug),
+    ['bez-kostochek','myagkaya-chashka']);
+});
 test('Commercial collections show only eligible sizes and published inventory',()=>{
   const options={name:'Бесшовный бюстгальтер',fit:'Мягкая чашка, кружевной пояс',
     product_new_arrival:true,size_discounts:{M:20}};

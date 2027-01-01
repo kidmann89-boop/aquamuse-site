@@ -47,15 +47,18 @@ function pageMeta(html,file) {
 }
 
 const {collections,cards} = require('../collections.js');
+const {homeLinks,related} = require('./home.cjs');
 const collectionVersion = digest(read('collections.js')+read('collections.css')).slice(0,12);
 const groupUrl = g=>site+g.slug+'.html';
 
 function groupLinks(groups, current) {
-  const links = brands => groups.filter(g=>!!g.brand===brands && g!==current)
+  const similar=related(groups,current);
+  const anchors = list => list
     .map(g=>'<a href="'+groupUrl(g)+'">'+e(g.name)+'</a>').join(' ');
+  const links = brands => anchors(groups.filter(g=>!!g.brand===brands && g!==current && !similar.includes(g)));
   const row = (label,html)=>html?'<div><strong>'+label+'</strong>'+html+'</div>':'';
   return '<nav class="group-links" aria-label="Разделы каталога">'+
-    row('Категории',links(false))+row('Бренды',links(true))+'</nav>';
+    row('Похожие подборки',anchors(similar))+row('Категории',links(false))+row('Бренды',links(true))+'</nav>';
 }
 
 function renderCollection(group, groups, photos, mediaVersion) {
@@ -254,8 +257,8 @@ async function build() {
       html = html.replace(/<script defer[^>]*src="script\.js\?v=[^"]+"/,tag =>
         '<script defer src="photos.js?v='+mediaVersion+'"></script>\n  '+tag.replace(/\?v=[^"]+/, '?v='+mediaVersion));
     }
-    if (file === 'index.html' && groups.length) {
-      html = html.replace('</head>', '<link rel="stylesheet" href="collections.css?v='+collectionVersion+'">\n</head>')
+    if (file === 'index.html') {
+      html = homeLinks(html,groups,items,photos).replace('</head>', '<link rel="stylesheet" href="collections.css?v='+collectionVersion+'">\n</head>')
         .replace('</main>', () => '<div class="collection">'+groupLinks(groups)+'</div>\n  </main>');
     }
     write(file,html);

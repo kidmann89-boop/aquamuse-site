@@ -597,6 +597,14 @@ const initHomeFeaturedCatalog = () => {
   getCatalogSyncPayload()
     .then((catalogPayload) => {
       const products = getHomeFeaturedProducts(catalogPayload);
+      const picks = document.querySelector(".shop-picks");
+      if (picks) {
+        const available = new Set(products.filter(p => !p.isComingSoon).map(p => p.productCode));
+        picks.querySelectorAll("[data-pick]").forEach(link => {
+          if (!available.has(link.dataset.pick)) link.remove();
+        });
+        if (!picks.querySelector("[data-pick]")) picks.remove();
+      }
       const categories = {
         discounts: products.filter((product) => product.discountPercent > 0),
         new: products.filter((product) => product.isNewArrival),
