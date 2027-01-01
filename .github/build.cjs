@@ -48,6 +48,7 @@ function pageMeta(html,file) {
 
 const {collections,cards} = require('../collections.js');
 const {homeLinks,related} = require('./home.cjs');
+const {publicFit} = require('./fit.cjs');
 const collectionVersion = digest(read('collections.js')+read('collections.css')).slice(0,12);
 const groupUrl = g=>site+g.slug+'.html';
 
@@ -124,8 +125,9 @@ function renderCollection(group, groups, photos, mediaVersion) {
 function render(item, photos, groups) {
   const parents = groups.filter(g=>(g.brand || ['byustgaltery','trusy'].includes(g.slug)) && g.items.includes(item))
     .map(g=>'<a href="'+groupUrl(g)+'">'+e(g.name)+'</a>').join(' / ');
-  const {code, name, brand, color, fit, images} = item;
-  const {title, range, summary, schema} = details(item);
+  const {code, name, brand, color, images} = item;
+  const fit = publicFit(item);
+  const {title, range, summary, schema} = details({...item,fit});
   const cover = photos.get(images[0]);
   const image = cover?.full || images[0] || site+'assets/logo-aquamuse.svg';
   schema.image = images.map(src=>photos.get(src)?.full || src);
@@ -153,7 +155,7 @@ function render(item, photos, groups) {
 </head>
 <body>
   ${header}
-  <main class="model" data-model="${code}" data-sources="${e(json(images))}">
+  <main class="model" data-model="${code}" data-sources="${e(json(images))}" data-fit-source="${e(json([name,item.fit]))}">
     <nav aria-label="Навигация по каталогу"><a href="catalog.html">← Каталог белья</a> / ${parents ? parents+' / ' : ''}${code}</nav>
     <article>
       <img data-photo src="${e(image)}" alt="${e(title)}" fetchpriority="high">
@@ -229,6 +231,10 @@ async function build() {
     'window.aquamusePages = new Set('+json(models.map(i=>i.code))+');\n';
   const mediaVersion = digest(manifest+read('script.js')).slice(0,12);
   write('photos.js',manifest);
+  const notes = models.filter(i=>publicFit(i)!==i.fit).map(i=>[i.code,[i.name,i.fit,publicFit(i)]]);
+  const fitScript = 'window.aquamuseFit = new Map('+json(notes)+');\n';
+  const fitVersion = digest(fitScript).slice(0,12);
+  write('fit.js',fitScript);
   for (const item of pages) write(item.code.toLowerCase()+'.html',render(item,photos,groups));
   for (const group of groups) write(group.slug+'.html',renderCollection(group,groups,photos,mediaVersion));
   const collectionUrls = groups.map(g=>'  <url><loc>'+groupUrl(g)+'</loc></url>').join('\n');
@@ -255,7 +261,9 @@ async function build() {
     if (!['korzina.html','izbrannoe.html'].includes(file)) html = pageMeta(html,file);
     if (['index.html','catalog.html','korzina.html','izbrannoe.html'].includes(file)) {
       html = html.replace(/<script defer[^>]*src="script\.js\?v=[^"]+"/,tag =>
-        '<script defer src="photos.js?v='+mediaVersion+'"></script>\n  '+tag.replace(/\?v=[^"]+/, '?v='+mediaVersion));
+        '<script defer src="photos.js?v='+mediaVersion+'"></script>\n  '+
+        (file==='index.html'?'':'<script defer src="fit.js?v='+fitVersion+'"></script>\n  ')+
+        tag.replace(/\?v=[^"]+/, '?v='+mediaVersion));
     }
     if (file === 'index.html') {
       html = homeLinks(html,groups,items,photos).replace('</head>', '<link rel="stylesheet" href="collections.css?v='+collectionVersion+'">\n</head>')

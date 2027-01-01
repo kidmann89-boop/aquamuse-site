@@ -2554,7 +2554,10 @@ if (productModal) {
     renderProductKit(product);
     renderProductPrice(productPrice, product);
     setText(productColor, product.color);
-    setText(productFit, product.fit);
+    const note = window.aquamuseFit?.get(pageCode);
+    const reviewed = note && note[0] === String(product.title).trim().replace(/\s+/g, " ")
+      && note[1] === String(product.fit).trim();
+    setText(productFit, reviewed ? note[2] : product.fit);
     renderProductSizes(product);
     renderProductThumbs(product);
     productSections.forEach(section => { section.open = false; });

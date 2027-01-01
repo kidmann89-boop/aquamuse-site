@@ -142,6 +142,10 @@
       document.head.append(robots);
       return;
     }
+    // Reuse the reviewed copy only while the admin source still matches.
+    if (main.dataset.fitSource === json([item.name,item.fit])) {
+      item.fit = main.querySelector('[data-fit]').textContent;
+    }
     const current = details(item);
     // Keep the published local originals until the image list actually changes.
     if (main.dataset.sources === json(item.images)) {

@@ -91,6 +91,29 @@ test('Refresh live prices, remove sold offers and handle outages without accepti
 
 const {collections,cards} = require('../collections.js');
 const {homeLinks,related}=require('./home.cjs');
+test('Fit notes match reviewed descriptions only, including after live admin edits',()=>{
+  const notes=require('./fit-notes.json');
+  const {publicFit}=require('./fit.cjs');
+  const source=fs.readFileSync('script.js','utf8');
+  const modal=source.slice(source.indexOf('const note = window.aquamuseFit'),source.indexOf('renderProductSizes(product);',source.indexOf('const note = window.aquamuseFit')));
+  const tips=new Set();
+  for (const [code,note] of Object.entries(notes)) {
+    const item={code,name:note.name,fit:note.original};
+    const copy=publicFit(item);
+    assert(copy.endsWith(note.tip) && note.tip.length>40 && !tips.has(note.tip),code);
+    tips.add(note.tip);
+    assert.equal(publicFit({...item,fit:'edited'}),'edited');
+    assert.equal(publicFit({...item,name:'new model'}),item.fit);
+    const window={aquamuseFit:new Map([[code,[item.name,item.fit,copy]]])};
+    for (const fit of [item.fit,'edited']) {
+      let shown;
+      vm.runInNewContext(modal,{window,pageCode:code,productFit:{},product:{title:item.name.replace(' ','  '),fit},
+        setText:(_,value)=>{shown=value}});
+      assert.equal(shown,fit===item.fit?copy:fit);
+    }
+  }
+  assert.equal(publicFit({code:'AQ999999',name:'new',fit:'original'}),'original');
+});
 test('Home links require available models and actual categories',()=>{
   const data=feed(row('M',900,{name:'Бра <модель>',images:['cover.jpg']},1,'AQ29'),
     row('S',700,{images:['cover.jpg']},0,'AQ115'));
