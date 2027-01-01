@@ -124,11 +124,11 @@ function renderCollection(group, groups, photos, mediaVersion) {
 </html>\n`;
 }
 
-function render(item, photos, groups) {
+function render(item, photos, groups, seller) {
   const parents = groups.filter(g=>(g.brand || ['byustgaltery','trusy'].includes(g.slug)) && g.items.includes(item));
   const {code, name, brand, color, images} = item;
   const fit = publicFit(item);
-  const {title, range, summary, schema} = details({...item,fit,images:images.map(src=>photos.get(src)?.full || src)});
+  const {title, range, summary, schema} = details({...item,fit,images:images.map(src=>photos.get(src)?.full || src)},seller);
   const trail = [['Aquamuse',site],['Каталог белья',site+'catalog.html'],
     ...parents.filter(g=>!g.brand).map(g=>[g.name,groupUrl(g)]),[name,page(code)]];
   const crumbs = {'@context':'https://schema.org','@type':'BreadcrumbList',
@@ -160,7 +160,7 @@ function render(item, photos, groups) {
 </head>
 <body>
   ${header}
-  <main class="model" data-model="${code}" data-sources="${e(json(images))}" data-fit-source="${e(json([name,item.fit]))}">
+  <main class="model" data-model="${code}" data-seller="${e(json(seller))}" data-sources="${e(json(images))}" data-fit-source="${e(json([name,item.fit]))}">
     <nav aria-label="Навигация по каталогу">${trail.slice(0,-1).map(([label,url])=>'<a href="'+url+'">'+e(label)+'</a>').join(' / ')} / <span aria-current="page">${code}</span></nav>
     <article>
       <img data-photo src="${e(image)}" alt="${e(title)}" fetchpriority="high">
@@ -241,14 +241,16 @@ async function build() {
   const fitScript = 'window.aquamuseFit = new Map('+json(notes)+');\n';
   const fitVersion = digest(fitScript).slice(0,12);
   write('fit.js',fitScript);
-  for (const item of pages) write(item.code.toLowerCase()+'.html',render(item,photos,groups));
+  const store=JSON.parse(read('index.html').match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  store.priceRange=require('../model.js').storeRange(items);
+  const seller=Object.fromEntries(['@type','@id','name','url','telephone','address','image','priceRange'].map(key=>[key,store[key]]));
+  for (const item of pages) write(item.code.toLowerCase()+'.html',render(item,photos,groups,seller));
   for (const group of groups) write(group.slug+'.html',renderCollection(group,groups,photos,mediaVersion));
   const collectionUrls = groups.map(g=>'  <url><loc>'+groupUrl(g)+'</loc></url>').join('\n');
   const guidesXml = require('./guides.cjs').guides({
     write,groups,header,footer,scripts:modelScripts,meta,version:digest(read('guides.css')).slice(0,12),
     style:template.match(/<link rel="stylesheet" href="styles\.css[^"]*">/)[0]
   });
-  const store=JSON.parse(read('index.html').match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
   write('o-nas.html',pageMeta(require('./about.cjs')({
     store,header,footer,scripts:modelScripts,version:digest(read('guides.css')).slice(0,12),
     style:template.match(/<link rel="stylesheet" href="styles\.css[^"]*">/)[0]

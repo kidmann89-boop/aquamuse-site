@@ -36,6 +36,8 @@ test('Regroup by assigned AQ after a sort and add new models without config',()=
   const {schema}=details(item);
   assert.equal(schema['@type'],'ProductGroup');
   assert.equal(schema.productGroupID,'AQ6');
+  assert.equal(require('../model.js').storeRange(items),'500–7490 KGS');
+  assert.equal(require('../model.js').storeRange(new Map()),undefined);
   assert.deepEqual(schema.hasVariant.map(v=>v.offers.price),[7490,6650]);
   assert.equal(schema.hasVariant[0].offers.priceCurrency,'KGS');
   assert.deepEqual(schema.hasVariant.map(v=>v.sku),['AQ6-70D','AQ6-70C']);

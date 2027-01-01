@@ -75,7 +75,13 @@
     return result;
   }
 
-  function details(item) {
+  function storeRange(items) {
+    const prices = [...items.values()].flatMap(i=>i.variants.map(v=>v.price));
+    if (!prices.length) return undefined;
+    const low=Math.min(...prices), high=Math.max(...prices);
+    return (low===high ? low : low+'–'+high)+' KGS';
+  }
+  function details(item, seller={'@type':'ClothingStore','@id':base+'#store',name:'Aquamuse'}) {
     const {code, name, brand, color, images, variants} = item;
     const title = [brand, name].filter(Boolean).join(' · ');
     if (item.soldOut) {
@@ -85,7 +91,7 @@
         '@context':'https://schema.org', '@type':'Product', '@id':url+'#product',
         url, name, sku:code, image:images, description:item.fit || summary,
         brand:brand ? {'@type':'Brand',name:brand} : undefined, color:color || undefined,
-        offers:{'@type':'Offer', availability:'https://schema.org/OutOfStock', url,
+        offers:{'@type':'Offer', availability:'https://schema.org/OutOfStock', url, seller,
           price:item.price || undefined, priceCurrency:item.price ? 'KGS' : undefined}
       };
       if (!item.price) {
@@ -111,7 +117,7 @@
         sku:code+'-'+size, url:target,
         offers:{'@type':'Offer', price, priceCurrency:'KGS', url:target,
           availability:'https://schema.org/InStock',
-          seller:{'@type':'ClothingStore','@id':base+'#store',name:'Aquamuse'}}};
+          seller}};
     });
     const schema = {'@context':'https://schema.org','@id':url+'#product',
       ...(options.length===1 ? options[0] : {
@@ -130,7 +136,7 @@
           <a class="size-help" href="razmery.html">Как узнать свой размер?</a>`;
   }
   const unavailable = 'Временно нет в наличии';
-  const api = {escape, json, page, products, soldOutProducts, details, money, sizeLinks, purchase, unavailable};
+  const api = {escape, json, page, products, soldOutProducts, details, storeRange, money, sizeLinks, purchase, unavailable};
   if (typeof document === 'undefined') { module.exports = api; return; }
   if (document.currentScript?.hasAttribute('data-collections')) { window.aquamuseModels = api; return; }
 
@@ -144,7 +150,8 @@
     notice.textContent = message;
   }
   getCatalogSyncPayload().then(payload => {
-    const item = products(payload).get(code) || soldOutProducts(payload).get(code);
+    const inventory = products(payload);
+    const item = inventory.get(code) || soldOutProducts(payload).get(code);
     if (!item) {
       disable('Этой модели сейчас нет в продаже. Посмотрите другие модели в каталоге.');
       const robots = document.createElement('meta');
@@ -161,7 +168,9 @@
     if (main.dataset.sources === json(item.images)) {
       item.images = JSON.parse(schema.textContent).image;
     }
-    const current = details(item);
+    const seller = main.dataset.seller ? JSON.parse(main.dataset.seller) : undefined;
+    if (seller) seller.priceRange=storeRange(inventory);
+    const current = details(item,seller);
     document.title = current.title + (item.soldOut ? ' — Бишкек' : ' — купить в Бишкеке') + ' | Aquamuse ' + code;
     document.querySelector('meta[name="description"]').content = current.summary;
     if (schema.textContent === json(current.schema)) return;
