@@ -34,8 +34,16 @@ test('Regroup by assigned AQ after a sort and add new models without config',()=
   assert.equal(items.size,2);
   const item=items.get('AQ6');
   const {schema}=details(item);
-  assert.deepEqual(schema.offers.map(v=>v.price),[7490,6650]);
-  assert.equal(schema.offers[0].priceCurrency,'KGS');
+  assert.equal(schema['@type'],'ProductGroup');
+  assert.equal(schema.productGroupID,'AQ6');
+  assert.deepEqual(schema.hasVariant.map(v=>v.offers.price),[7490,6650]);
+  assert.equal(schema.hasVariant[0].offers.priceCurrency,'KGS');
+  assert.deepEqual(schema.hasVariant.map(v=>v.sku),['AQ6-70D','AQ6-70C']);
+  assert.equal(schema.hasVariant[0].offers.url,'https://aquamuse.store/catalog.html?product=AQ6&size=70D');
+  const single=details(items.get('AQ999')).schema;
+  assert.equal(single['@type'],'Product');
+  assert.equal(single.size,'S');
+  assert.equal(single.offers.price,500);
   assert.match(sizeLinks(item),/product=AQ6&amp;size=70D/);
   assert.equal(details(items.get('AQ999')).schema.url,'https://aquamuse.store/aq999.html');
 });

@@ -1,3 +1,4 @@
+.guide .about-photo { height:auto; max-height:480px; object-fit:contain; border-radius:14px; background:var(--soft); }
 .guide { width:min(860px,92%); margin:32px auto 72px; overflow-wrap:anywhere; }
 .guide nav, .guide-source { color:var(--muted); font-size:15px; }
 .guide nav a, .guide-source a, .guide aside a { text-decoration:underline; text-underline-offset:4px; color:var(--wine); }

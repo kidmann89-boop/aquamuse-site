@@ -8,7 +8,7 @@ const site = 'https://aquamuse.store/';
 const template = read('catalog.html');
 const header = template.match(/<header class="site-header">[\s\S]*?<\/header>/)[0];
 const withGuideLink = html=>html.replace(/(<footer class="site-footer">[\s\S]*?<nav[^>]*>)/,
-  '$1<a href="sovety.html">Советы по выбору белья</a>');
+  '$1<a href="o-nas.html">О нас</a><a href="sovety.html">Советы по выбору белья</a>');
 const footer = withGuideLink(template.match(/<footer class="site-footer">[\s\S]*?<\/footer>/)[0]);
 const scripts = template.match(/<script defer[^>]+src="(?:script|analytics)\.js[^"]*"><\/script>/g);
 if (scripts?.length !== 2) throw Error('Check storefront template');
@@ -35,7 +35,7 @@ function pageMeta(html,file) {
   const title = html.match(/<title>(.*?)<\/title>/)[1];
   const summary = html.match(/<meta name="description" content="([^"]+)"/)[1];
   const cover = {'index.html':'aquamuse-hero-poster','catalog.html':'hero-catalog',
-    'razmery.html':'hero-razmery','kontakty.html':'hero-kontakty',
+    'razmery.html':'hero-razmery','kontakty.html':'hero-kontakty','o-nas.html':'hero-podbor',
     'podbor-byustgaltera-bishkek.html':'hero-podbor'}[file];
   const image = site+'assets/'+cover+'.jpg';
   const og = file==='index.html' ? '' : [
@@ -125,14 +125,16 @@ function renderCollection(group, groups, photos, mediaVersion) {
 }
 
 function render(item, photos, groups) {
-  const parents = groups.filter(g=>(g.brand || ['byustgaltery','trusy'].includes(g.slug)) && g.items.includes(item))
-    .map(g=>'<a href="'+groupUrl(g)+'">'+e(g.name)+'</a>').join(' / ');
+  const parents = groups.filter(g=>(g.brand || ['byustgaltery','trusy'].includes(g.slug)) && g.items.includes(item));
   const {code, name, brand, color, images} = item;
   const fit = publicFit(item);
-  const {title, range, summary, schema} = details({...item,fit});
+  const {title, range, summary, schema} = details({...item,fit,images:images.map(src=>photos.get(src)?.full || src)});
+  const trail = [['Aquamuse',site],['Каталог белья',site+'catalog.html'],
+    ...parents.filter(g=>!g.brand).map(g=>[g.name,groupUrl(g)]),[name,page(code)]];
+  const crumbs = {'@context':'https://schema.org','@type':'BreadcrumbList',
+    itemListElement:trail.map(([name,item],i)=>({'@type':'ListItem',position:i+1,name,item}))};
   const cover = photos.get(images[0]);
   const image = cover?.full || images[0] || site+'assets/logo-aquamuse.svg';
-  schema.image = images.map(src=>photos.get(src)?.full || src);
   const preview = cover?.preview || images[0] || site+'assets/hero-catalog.jpg';
   return `<!doctype html>
 <html lang="ru">
@@ -152,17 +154,18 @@ function render(item, photos, groups) {
   ${template.match(/<link rel="stylesheet" href="styles\.css[^"]*">/)[0]}
   <link rel="stylesheet" href="model.css?v=${version}">
   <script type="application/ld+json" id="model-schema">${json(schema)}</script>
+  <script type="application/ld+json" id="model-breadcrumbs">${json(crumbs)}</script>
   ${modelScripts}
   <script defer src="model.js?v=${version}"></script>
 </head>
 <body>
   ${header}
   <main class="model" data-model="${code}" data-sources="${e(json(images))}" data-fit-source="${e(json([name,item.fit]))}">
-    <nav aria-label="Навигация по каталогу"><a href="catalog.html">← Каталог белья</a> / ${parents ? parents+' / ' : ''}${code}</nav>
+    <nav aria-label="Навигация по каталогу">${trail.slice(0,-1).map(([label,url])=>'<a href="'+url+'">'+e(label)+'</a>').join(' / ')} / <span aria-current="page">${code}</span></nav>
     <article>
       <img data-photo src="${e(image)}" alt="${e(title)}" fetchpriority="high">
       <div>
-        <span data-brand>${e(brand)}</span>
+        ${parents.some(g=>g.brand)?'<a href="'+groupUrl(parents.find(g=>g.brand))+'"><span data-brand>'+e(brand)+'</span></a>':'<span data-brand>'+e(brand)+'</span>'}
         <h1>${e(name)}</h1>
         <p data-color>${e(color)}</p>
         <p data-fit>${e(fit)}</p>
@@ -173,6 +176,7 @@ function render(item, photos, groups) {
         <aside><strong>Примерка в Бишкеке</strong>
           <p>Craft Shop, ул. Медерова, 44/1 · 10:00–20:00</p>
           <a href="kontakty.html">Контакты и запись на примерку</a>
+          <p><a href="o-nas.html#zakaz">Доставка и оплата в Бишкеке</a></p>
         </aside>
       </div>
     </article>
@@ -244,6 +248,11 @@ async function build() {
     write,groups,header,footer,scripts:modelScripts,meta,version:digest(read('guides.css')).slice(0,12),
     style:template.match(/<link rel="stylesheet" href="styles\.css[^"]*">/)[0]
   });
+  const store=JSON.parse(read('index.html').match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  write('o-nas.html',pageMeta(require('./about.cjs')({
+    store,header,footer,scripts:modelScripts,version:digest(read('guides.css')).slice(0,12),
+    style:template.match(/<link rel="stylesheet" href="styles\.css[^"]*">/)[0]
+  }),'o-nas.html'));
   const urls = pages.map(i=>{
     const images = [...new Set(i.images.map(src=>photos.get(src)?.full).filter(Boolean))];
     return '  <url><loc>'+page(i.code)+'</loc>'+images.map(url=>

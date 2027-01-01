@@ -88,6 +88,11 @@
         offers:{'@type':'Offer', availability:'https://schema.org/OutOfStock', url,
           price:item.price || undefined, priceCurrency:item.price ? 'KGS' : undefined}
       };
+      if (!item.price) {
+        // A discontinued size list can leave no verified price for a Google offer.
+        return {title,summary,schema:{'@context':'https://schema.org','@type':'ItemPage',
+          url,name:title,image:images,description:summary}};
+      }
       return {title, summary, schema};
     }
     const prices = variants.map(v => v.price);
@@ -96,17 +101,23 @@
     const summary = title + '. ' + range + '. Размеры в наличии — ' + variants.map(v => v.size).join(', ') +
       '. Примерка в Бишкеке, ул. Медерова, 44/1. Заказ в WhatsApp.';
     const url = page(code);
-    const schema = {
-      '@context': 'https://schema.org', '@type': 'Product', '@id': url + '#product',
-      url, name, sku: code, image: images, description: item.fit || summary,
+    const shared = {
+      name, image: images, description: item.fit || summary,
       brand: brand ? {'@type':'Brand', name: brand} : undefined, color: color || undefined,
-      size: variants.map(v => v.size),
-      offers: variants.map(({size, price}) => ({
-        '@type':'Offer', name: name + ' — размер ' + size, price, priceCurrency:'KGS',
-        availability:'https://schema.org/InStock', url: url + '#size-' + encodeURIComponent(size),
-        seller:{'@type':'ClothingStore','@id':base + '#store', name:'Aquamuse'}
-      }))
     };
+    const options = variants.map(({size, price}) => {
+      const target = base + 'catalog.html?product=' + code + '&size=' + encodeURIComponent(size);
+      return {'@type':'Product', ...shared, name:name+' — размер '+size, size,
+        sku:code+'-'+size, url:target,
+        offers:{'@type':'Offer', price, priceCurrency:'KGS', url:target,
+          availability:'https://schema.org/InStock',
+          seller:{'@type':'ClothingStore','@id':base+'#store',name:'Aquamuse'}}};
+    });
+    const schema = {'@context':'https://schema.org','@id':url+'#product',
+      ...(options.length===1 ? options[0] : {
+        '@type':'ProductGroup',...shared,productGroupID:code,
+        variesBy:['https://schema.org/size'],hasVariant:options
+      }), url};
     return {title, range, summary, schema};
   }
   function purchase(item, range) {
@@ -146,11 +157,11 @@
     if (main.dataset.fitSource === json([item.name,item.fit])) {
       item.fit = main.querySelector('[data-fit]').textContent;
     }
-    const current = details(item);
     // Keep the published local originals until the image list actually changes.
     if (main.dataset.sources === json(item.images)) {
-      current.schema.image = JSON.parse(schema.textContent).image;
+      item.images = JSON.parse(schema.textContent).image;
     }
+    const current = details(item);
     document.title = current.title + (item.soldOut ? ' — Бишкек' : ' — купить в Бишкеке') + ' | Aquamuse ' + code;
     document.querySelector('meta[name="description"]').content = current.summary;
     if (schema.textContent === json(current.schema)) return;

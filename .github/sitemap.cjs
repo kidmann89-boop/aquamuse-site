@@ -34,7 +34,10 @@ function updateSitemap(xml, previous, loadPage, previousHome = '', today = new D
       const soldOut = html.includes('<div data-purchase hidden>');
       assert.equal(catalog.includes('href="' + url + '"'), !soldOut, 'Incorrect catalog link: ' + file);
       if (soldOut) {
-        assert(html.includes('https://schema.org/OutOfStock') && !html.includes('catalog.html?product='), file);
+        const model = JSON.parse(html.match(/id="model-schema">(.+?)<\/script>/)[1]);
+        assert((model.offers?.availability==='https://schema.org/OutOfStock' ||
+          (model['@type']==='ItemPage' && !model.offers && model.description.includes('Временно нет в наличии'))) &&
+          !html.includes('catalog.html?product='), file);
       }
       if (html.includes('id="collection-schema"')) {
         assert(home.includes('href="' + url + '"'), 'Missing home link: ' + file);
