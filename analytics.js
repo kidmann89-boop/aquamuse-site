@@ -97,7 +97,7 @@
     if (event.defaultPrevented) return;
     const link = event.target.closest?.("a[href]");
     if (!link) return;
-    const { hostname, protocol } = new URL(link.href);
+    const { hostname, protocol, pathname } = new URL(link.href);
     if (hostname === "wa.me" || hostname === "api.whatsapp.com") {
       goal("whatsapp_click", { placement: "link" });
       return;
@@ -105,8 +105,8 @@
 
     if (protocol === "tel:" || protocol === "mailto:") {
       goal("contact_click", { channel: protocol === "tel:" ? "phone" : "email" });
-    } else if (hostname === "2gis.kg") {
-      goal("contact_click", { channel: "map" });
+    } else if (hostname === "2gis.kg" || (hostname === "www.google.com" && pathname.startsWith("/maps/"))) {
+      goal("contact_click", { channel: "map", map_provider: hostname === "2gis.kg" ? "2gis" : "google" });
     } else if (hostname === "www.instagram.com" || hostname === "instagram.com") {
       goal("contact_click", { channel: "instagram" });
     }

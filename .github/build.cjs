@@ -66,7 +66,12 @@ function groupLinks(groups, current) {
     row('Похожие подборки',anchors(similar))+row('Категории',links(false))+row('Бренды',links(true))+'</nav>';
 }
 
-function renderCollection(group, groups, photos, mediaVersion) {
+function showroom(store) {
+  const maps=store.hasMap.map((url,i)=>'<a href="'+e(url)+'" target="_blank" rel="noopener">'+(i===0?'2ГИС':'Google Карты')+'</a>');
+  return '<p>Бишкек, ул. Медерова, 44/1 · внутри Craft Shop, 1-й этаж · 10:00–20:00<br>'+maps.join(' · ')+'</p>';
+}
+
+function renderCollection(group, groups, photos, mediaVersion, store) {
   const url = groupUrl(group);
   const name = (group.brand?'Бельё ':'')+group.name;
   const title = name+' в Бишкеке — цены и размеры | Aquamuse';
@@ -116,7 +121,7 @@ function renderCollection(group, groups, photos, mediaVersion) {
     </div>
     <ul>${cards(group.items,src=>photos.get(src)?.thumb)}</ul>
     <aside><strong>Примерка в Aquamuse</strong>
-      <p>Бишкек, Craft Shop, ул. Медерова, 44/1 · 10:00–20:00</p>
+      ${showroom(store)}
       <a href="kontakty.html">Контакты и запись</a> · <a href="podbor-byustgaltera-bishkek.html">Как проходит подбор</a>
     </aside>
     ${groupLinks(groups,group)}
@@ -176,7 +181,7 @@ function render(item, photos, groups, seller) {
         </div>
         <p id="model-status" role="status">${item.soldOut ? unavailable : ''}</p>
         <aside><strong>Примерка в Бишкеке</strong>
-          <p>Craft Shop, ул. Медерова, 44/1 · 10:00–20:00</p>
+          ${showroom(seller)}
           <a href="kontakty.html">Контакты и запись на примерку</a>
           <p><a href="o-nas.html#zakaz">Доставка и оплата в Бишкеке</a></p>
         </aside>
@@ -245,9 +250,9 @@ async function build() {
   write('fit.js',fitScript);
   const store=JSON.parse(read('index.html').match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
   store.priceRange=require('../model.js').storeRange(items);
-  const seller=Object.fromEntries(['@type','@id','name','url','telephone','address','image','priceRange'].map(key=>[key,store[key]]));
+  const seller=Object.fromEntries(['@type','@id','name','url','telephone','address','image','priceRange','hasMap','geo','openingHours'].map(key=>[key,store[key]]));
   for (const item of pages) write(item.code.toLowerCase()+'.html',render(item,photos,groups,seller));
-  for (const group of groups) write(group.slug+'.html',renderCollection(group,groups,photos,mediaVersion));
+  for (const group of groups) write(group.slug+'.html',renderCollection(group,groups,photos,mediaVersion,store));
   const collectionUrls = groups.map(g=>'  <url><loc>'+groupUrl(g)+'</loc></url>').join('\n');
   const guidesXml = require('./guides.cjs').guides({
     write,groups,header,footer,scripts:modelScripts,meta,version:digest(read('guides.css')).slice(0,12),

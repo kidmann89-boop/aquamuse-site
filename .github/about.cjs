@@ -41,8 +41,9 @@ module.exports=function about({store,header,footer,scripts,style,version}) {
     </article>
     <aside>
       <h2>Шоурум Aquamuse</h2>
-      <p>Бишкек, ул. Медерова, 44/1 · Craft Shop<br>Часы работы — 10:00–20:00. Согласуйте время индивидуальной примерки заранее.</p>
-      <a href="${store.hasMap}">Craft Shop на карте 2ГИС</a>
+      <p>Бишкек, ул. Медерова, 44/1 · внутри Craft Shop, 1-й этаж<br>Часы работы — 10:00–20:00. Согласуйте время индивидуальной примерки заранее.</p>
+      <a href="${store.hasMap[0]}" target="_blank" rel="noopener">Aquamuse в 2ГИС</a>
+      <a href="${store.hasMap[1]}" target="_blank" rel="noopener">Aquamuse на Google Картах</a>
       <a href="https://wa.me/996550333087">WhatsApp · +996 550 333 087</a>
       <a href="${store.sameAs[0]}">Instagram · @aquamuse.kg</a>
     </aside>

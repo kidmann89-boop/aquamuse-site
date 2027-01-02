@@ -57,3 +57,23 @@ test('Cart and contact events reach both counters without measuring a sale',()=>
   assert.equal(window.ym.a.filter(e=>e[1]==='reachGoal').length,2);
   assert(!JSON.stringify(window).includes('SECRET'));
 });
+test('Store profiles, visitor links and map analytics agree',()=>{
+  const read=file=>fs.readFileSync(file,'utf8');
+  const schema=file=>JSON.parse(read(file).split('<script type="application/ld+json">')[1].split('</script>')[0]);
+  const store=schema('index.html');
+  const contacts=schema('kontakty.html');
+  const contact=contacts['@graph'].find(item=>item['@type']==='ClothingStore');
+  assert.deepEqual({'@context':contacts['@context'],...contact},store);
+  const [gis,google]=store.hasMap;
+  assert.equal(gis.split('?')[0],'https://2gis.kg/bishkek/firm/70000001120928403');
+  assert(google.includes('/maps/place/Aquamuse/') && google.includes('0x2eccec577a2c8f54'));
+  const {window,listeners,events}=visit('');
+  for(const href of [gis,google]){
+    for(const file of ['index.html','kontakty.html','script.js']) assert(read(file).includes('href="'+href+'"'),file);
+    assert(store.sameAs.includes(href.split('?')[0]));
+    listeners.click({target:{closest:()=>({href})}});
+  }
+  assert.deepEqual(Array.from(events(),e=>[e[1],e[2].channel,e[2].map_provider]),
+    [['contact_click','map','2gis'],['contact_click','map','google']]);
+  assert.equal(window.ym.a.filter(e=>e[1]==='reachGoal'&&e[2]==='contact_click').length,2);
+});

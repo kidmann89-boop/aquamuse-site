@@ -1154,8 +1154,9 @@ if (productModal) {
     </details>
     <details class="product-description product-service">
       <summary>Примерка в шоуруме</summary>
-      <p><strong>Craft Shop</strong> · 10:00–20:00<br>
-        <a href="https://2gis.kg/bishkek/firm/70000001047364576?m=74.615762%2C42.851601%2F18.51" target="_blank" rel="noopener">Бишкек, ул. Медерова, 44/1</a>
+      <p><strong>Aquamuse внутри Craft Shop</strong>, 1-й этаж<br>
+        Бишкек, ул. Медерова, 44/1 · 10:00–20:00<br>
+        <a href="https://2gis.kg/bishkek/firm/70000001120928403?m=74.615691%2C42.851705%2F16" target="_blank" rel="noopener"><u>2ГИС</u></a> · <a href="https://www.google.com/maps/place/Aquamuse/@42.8515197,74.6145251,17z/data=!3m1!4b1!4m6!3m5!1s0x389eb79d79905051:0x2eccec577a2c8f54!8m2!3d42.8515197!4d74.6145251!16s%2Fg%2F11_15bln77" target="_blank" rel="noopener"><u>Google Карты</u></a>
       </p>
       <p>Примерка обычно занимает 30–45 минут. Индивидуальный подбор белья без покупки стоит <strong>2&nbsp;000&nbsp;сом</strong>.</p>
       <p>Перед визитом уточните, можно ли примерить эту модель и есть ли ваш размер.</p>
