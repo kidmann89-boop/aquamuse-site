@@ -74,7 +74,7 @@
       const range=(min===max?'':'от ')+money(min);
       const original=item.images[0] || 'assets/logo-aquamuse.svg';
       const link=(code,selected='')=>selected || (published && !published.has(code))
-        ? 'catalog.html?product='+code+(selected?'&size='+encodeURIComponent(selected):'')
+        ? 'catalog.html#product='+code+(selected?'&size='+encodeURIComponent(selected):'')
         : page(code);
       const href=link(item.code,size);
       const matches=(item.bottoms || []).map(b=>{

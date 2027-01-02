@@ -112,7 +112,7 @@
       brand: brand ? {'@type':'Brand', name: brand} : undefined, color: color || undefined,
     };
     const options = variants.map(({size, price}) => {
-      const target = base + 'catalog.html?product=' + code + '&size=' + encodeURIComponent(size);
+      const target = url + '?size=' + encodeURIComponent(size);
       return {'@type':'Product', ...shared, name:name+' — размер '+size, size,
         sku:code+'-'+size, url:target,
         offers:{'@type':'Offer', price, priceCurrency:'KGS', url:target,
@@ -126,13 +126,15 @@
       }), url};
     return {title, range, summary, schema};
   }
-  function purchase(item, range) {
+  function purchase(item, range, requestedSize) {
     if (item.soldOut) return '';
-    return `<p data-price>${range}</p>
+    const selected = item.variants.find(v => v.size === requestedSize);
+    const suffix = selected ? '&amp;size=' + encodeURIComponent(selected.size) : '';
+    return `<p data-price>${selected ? money(selected.price) : range}</p>
           <h2>Выберите размер</h2>
           <p>Откроется карточка с фотографиями и выбранным размером.</p>
-          <div data-sizes>${sizeLinks(item)}</div>
-          <a class="button primary" href="catalog.html?product=${item.code}">Все фото и заказ</a>
+          <div data-sizes>${sizeLinks(item, selected?.size)}</div>
+          <a class="button primary" href="catalog.html#product=${item.code}${suffix}">Все фото и заказ</a>
           <a class="size-help" href="razmery.html">Как узнать свой размер?</a>`;
   }
   const unavailable = 'Временно нет в наличии';
@@ -173,7 +175,8 @@
     const current = details(item,seller);
     document.title = current.title + (item.soldOut ? ' — Бишкек' : ' — купить в Бишкеке') + ' | Aquamuse ' + code;
     document.querySelector('meta[name="description"]').content = current.summary;
-    if (schema.textContent === json(current.schema)) return;
+    const size = new URL(document.URL).searchParams.get('size');
+    if (schema.textContent === json(current.schema) && !size) return;
     schema.textContent = json(current.schema);
     main.querySelector('h1').textContent = item.name;
     main.querySelector('[data-brand]').textContent = item.brand;
@@ -181,17 +184,18 @@
     main.querySelector('[data-color]').textContent = item.color;
     const controls = main.querySelector('[data-purchase]');
     controls.hidden = !!item.soldOut;
-    controls.innerHTML = purchase(item, current.range);
+    controls.innerHTML = purchase(item, current.range, size);
     notice.textContent = item.soldOut ? unavailable : '';
     const image = main.querySelector('[data-photo]');
     image.src = current.schema.image[0] || 'assets/logo-aquamuse.svg';
     image.alt = current.title;
   }).catch(() => disable('Не удалось уточнить цены и размеры. Проверьте наличие в каталоге.'));
 
-  function sizeLinks({code, variants}) {
+  function sizeLinks({code, variants}, selected) {
     return variants.map(({size, price}) => {
       const key = encodeURIComponent(size);
-      return '<a id="size-' + escape(size) + '" href="catalog.html?product=' + code + '&amp;size=' + key +
+      const current = size === selected ? ' aria-current="true"' : '';
+      return '<a' + current + ' id="size-' + escape(size) + '" href="catalog.html#product=' + code + '&amp;size=' + key +
         '"><strong>' + escape(size) + '</strong> · ' + money(price) + '</a>';
     }).join('\n');
   }

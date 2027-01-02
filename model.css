@@ -12,7 +12,7 @@
 .model [data-price] { color: var(--wine); font-size: 22px; }
 .model [data-sizes] { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 24px; }
 .model [data-sizes] a { border: 1px solid var(--line); padding: 12px; font-size: 14px; border-radius: 8px; }
-.model [data-sizes] a:is(:hover,:focus-visible,:target) { background: var(--soft); border-color: var(--wine); }
+.model [data-sizes] a:is(:hover,:focus-visible,:target,[aria-current=true]) { background: var(--soft); border-color: var(--wine); }
 .model aside { border-top: 1px solid var(--line); padding-top: 20px; margin-top: 30px; }
 .model .size-help { display: block; margin-top: 18px; }
 .model aside a, .model nav a, .models-index a:hover { text-decoration: underline; text-underline-offset: 3px; color: var(--wine); }

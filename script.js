@@ -552,7 +552,7 @@ const createHomeFeaturedCard = (product, category) => {
   const price = document.createElement("span");
 
   card.className = "home-featured-card";
-  card.href = `catalog.html?category=${category}&product=${encodeURIComponent(product.productCode)}#catalog-list`;
+  card.href = `catalog.html?category=${category}#product=${encodeURIComponent(product.productCode)}`;
   imageWrap.className = "home-featured-card-media";
   body.className = "home-featured-card-body";
   brand.className = "home-featured-card-brand";
@@ -1214,6 +1214,12 @@ if (productModal) {
   let productCloseWatcher = null;
   let productBackPending = false;
   const catalogQuery = new URLSearchParams(window.location.search);
+  // Modal links use fragments. Keep old query links working, including their size filters.
+  const modalParams = new URLSearchParams(window.location.hash.slice(1));
+  if (!catalogQuery.has("product") && modalParams.has("product")) {
+    catalogQuery.set("product", modalParams.get("product"));
+    if (modalParams.has("size")) catalogQuery.set("size", modalParams.get("size"));
+  }
   const requestedCatalogCategory = catalogQuery.get("category") || "all";
   const requestedCatalogBrand = catalogQuery.get("brand") || "";
   const cleanCatalogBrand = (value) => String(value || "").normalize("NFKC").trim().replace(/\s+/g, " ");
@@ -2627,9 +2633,13 @@ if (productModal) {
       window.history.replaceState(state, "");
     } else {
       const productUrl = new URL(window.location.href);
-      if (productUrl.searchParams.has("product")) {
+      if (productUrl.searchParams.has("product") || productUrl.hash.startsWith("#product=")) {
         const catalogUrl = new URL(productUrl);
         catalogUrl.searchParams.delete("product");
+        if (catalogUrl.hash.startsWith("#product=")) {
+          catalogUrl.hash = "catalog-list";
+          if (catalogQuery.has("size")) catalogUrl.searchParams.set("size", catalogQuery.get("size"));
+        }
         window.history.replaceState(window.history.state, "", catalogUrl);
       }
       window.history.pushState(state, "", productUrl);

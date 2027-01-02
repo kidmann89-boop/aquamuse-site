@@ -41,7 +41,7 @@ test('Regroup by assigned AQ after a sort and add new models without config',()=
   assert.deepEqual(schema.hasVariant.map(v=>v.offers.price),[7490,6650]);
   assert.equal(schema.hasVariant[0].offers.priceCurrency,'KGS');
   assert.deepEqual(schema.hasVariant.map(v=>v.sku),['AQ6-70D','AQ6-70C']);
-  assert.equal(schema.hasVariant[0].offers.url,'https://aquamuse.store/catalog.html?product=AQ6&size=70D');
+  assert.equal(schema.hasVariant[0].offers.url,'https://aquamuse.store/aq6.html?size=70D');
   const single=details(items.get('AQ999')).schema;
   assert.equal(single['@type'],'Product');
   assert.equal(single.size,'S');
@@ -61,6 +61,24 @@ test('Reject partial or unparseable data before deployment',()=>{
   for(const data of [{status:'error'},feed(),feed(row('S','?')),feed(row('M',50),row('M',60)),
     {...feed(row('S',100)), catalogOrder:['AQ6','AQ7']}]) assert.throws(()=>products(data));
 });
+test('Size offers keep one model canonical and open the matching catalog selection',()=>{
+  const {purchase}=require('../model.js');
+  const item=products(feed(row('70D',7490),row('70C',6650))).get('AQ6');
+  const {schema,range}=details(item);
+  for (const v of schema.hasVariant) {
+    const url=new URL(v.offers.url);
+    assert.equal(url.origin+url.pathname,schema.url);
+    assert.equal(url.searchParams.get('size'),v.size);
+    const html=purchase(item,range,v.size);
+    assert(html.includes('aria-current="true" id="size-'+v.size+'"'));
+    assert(html.includes('class="button primary" href="catalog.html#product=AQ6&amp;size='+v.size+'"'));
+    assert(!html.includes('catalog.html?product='));
+  }
+  const stale=purchase(item,range,'85F');
+  assert(!stale.includes('aria-current') && !stale.includes('85F'));
+  assert.equal(purchase({...item,soldOut:true},range,'70D'),'');
+});
+
 test('Treat inventory values as text in HTML, links and JSON-LD',()=>{
   const name='</script><img src=x>';
   const item=products(feed(row('S" onclick="',100,{name,images:[{src:'javascript:bad'}]}))).get('AQ6');
@@ -73,7 +91,7 @@ test('Refresh live prices, remove sold offers and handle outages without accepti
   async function render(data) {
     const nodes={};
     const find=k=>nodes[k]??={dataset:{model:'AQ6'},remove(){this.removed=true},querySelector:find};
-    const document={querySelector:find,createElement:()=>({}),head:{append:n=>nodes.robots=n}};
+    const document={URL:'https://aquamuse.store/aq6.html',querySelector:find,createElement:()=>({}),head:{append:n=>nodes.robots=n}};
     vm.runInNewContext(fs.readFileSync('model.js','utf8'),{URL, document,
       getCatalogSyncPayload:async()=>{if(!data)throw Error('offline');return data}});
     await new Promise(resolve=>setImmediate(resolve));
@@ -202,7 +220,7 @@ test('Collections follow admin order, group new brands and exclude depleted inve
   assert.deepEqual(brands[0].items.map(i=>i.code),['AQ85','AQ6']);
   assert.deepEqual(groups.map(g=>g.items.length),[1,1,2]);
   assert.equal(groups.find(g=>g.slug==='trusy').items[0].code,'AQ85');
-  assert.match(cards(brands[0].items,()=>'', '', new Set(['AQ6'])),/catalog.html\?product=AQ85/);
+  assert.match(cards(brands[0].items,()=>'', '', new Set(['AQ6'])),/catalog.html#product=AQ85/);
 });
 
 test('Cup selection keeps the matching prices without modifying the catalog',()=>{
