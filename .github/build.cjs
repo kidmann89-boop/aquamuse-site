@@ -50,11 +50,18 @@ function pageMeta(html,file) {
   return html.replace('</head>',()=> '  '+og+meta({title,summary,image,alt:title})+'\n</head>');
 }
 
-const {collections,cards,collectionSummary} = require('../collections.js');
+const {collections,sizeCollections,cards,collectionSummary} = require('../collections.js');
 const {homeLinks,related} = require('./home.cjs');
 const {publicFit} = require('./fit.cjs');
 const collectionVersion = digest(read('collections.js')+read('collections.css')).slice(0,12);
 const groupUrl = g=>site+g.slug+'.html';
+
+function sizeLinks(sizes,current) {
+  const links=sizes.filter(g=>g.items.length).map(g=>g===current
+    ? '<span aria-current="page">'+g.size+'</span>'
+    : '<a href="'+groupUrl(g)+'" aria-label="'+g.name+'">'+g.size+'</a>');
+  return links.length ? '<nav class="bra-sizes" aria-label="Размеры бюстгальтеров"><strong>Бюстгальтеры по размеру</strong>'+links.join('')+'</nav>' : '';
+}
 
 function groupLinks(groups, current) {
   const similar=related(groups,current);
@@ -71,17 +78,18 @@ function showroom(store) {
   return '<p>Бишкек, ул. Медерова, 44/1 · внутри Craft Shop, 1-й этаж · 10:00–20:00<br>'+maps.join(' · ')+'</p>';
 }
 
-function renderCollection(group, groups, photos, mediaVersion, store) {
+function renderCollection(group, groups, photos, mediaVersion, store, sizes) {
   const url = groupUrl(group);
   const summary = collectionSummary(group);
   const name = (group.brand?'Бельё ':'')+group.name;
-  const title = name+' в Бишкеке — цены и размеры | Aquamuse';
-  const image = photos.get(group.items[0].images[0])?.preview || site+'assets/hero-catalog.jpg';
+  const title = name+(group.size?' в Бишкеке — цены и примерка':' в Бишкеке — цены и размеры')+' | Aquamuse';
+  const image = photos.get(group.items[0]?.images[0])?.preview || site+'assets/hero-catalog.jpg';
   const schema = {
     '@context':'https://schema.org','@type':'CollectionPage',url,name,description:summary,
     inLanguage:'ru',image,about:group.brand?{'@type':'Brand',name:group.name}:undefined,
     breadcrumb:{'@type':'BreadcrumbList',itemListElement:[
-      ['Aquamuse',site],['Каталог белья',site+'catalog.html'],[name,url]
+      ['Aquamuse',site],['Каталог белья',site+'catalog.html'],
+      ...(group.size && group.items.length ? [['Бюстгальтеры',site+'byustgaltery.html']] : []),[name,url]
     ].map(([name,item],i)=>({'@type':'ListItem',position:i+1,name,item}))},
     mainEntity:{'@type':'ItemList',numberOfItems:group.items.length,
       itemListElement:group.items.map((item,i)=>({'@type':'ListItem',position:i+1,url:page(item.code),name:item.name}))}
@@ -99,11 +107,11 @@ function renderCollection(group, groups, photos, mediaVersion, store) {
   <meta property="og:description" content="${e(summary)}">
   <meta property="og:url" content="${url}">
   <meta property="og:image" content="${e(image)}">
-  ${meta({title,summary,image,alt:group.items[0].name,square:image.endsWith('-share.jpg')})}
+  ${meta({title,summary,image,alt:group.items[0]?.name || name,square:image.endsWith('-share.jpg')})}
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   ${template.match(/<link rel="stylesheet" href="styles\.css[^"]*">/)[0]}
   <link rel="stylesheet" href="collections.css?v=${collectionVersion}">
-  <script type="application/ld+json" id="collection-schema">${json(schema)}</script>
+  ${group.items.length ? '<script type="application/ld+json" id="collection-schema">'+json(schema)+'</script>' : '<meta name="robots" content="noindex">'}
   <script defer src="photos.js?v=${mediaVersion}"></script>
   ${scripts.join('\n  ')}
   <script defer data-collections src="model.js?v=${version}"></script>
@@ -115,12 +123,14 @@ function renderCollection(group, groups, photos, mediaVersion, store) {
     <nav aria-label="Навигация"><a href="catalog.html">← Весь каталог</a></nav>
     <h1>${e(name)} в Бишкеке</h1>
     <p data-summary="${e(group.copy)}">${e(summary)}</p>
+    ${group.size || group.slug==='byustgaltery' ? sizeLinks(sizes,group) : ''}
     <div class="collection-tools">
-      <label>${group.slug==='komplekty-belya'?'Размер бюстгальтера':'Размер'} <select disabled><option value="">Все размеры</option></select></label>
+      ${group.size ? (groups.some(g=>g.slug==='byustgaltery') ? '<a href="byustgaltery.html">Все бюстгальтеры</a>' : '') :
+        '<label>'+(group.slug==='komplekty-belya'?'Размер бюстгальтера':'Размер')+' <select disabled><option value="">Все размеры</option></select></label>'}
       <a href="razmery.html">Узнать свой размер</a>
-      <span role="status">Найдено моделей — ${group.items.length}</span>
+      <span role="status">${group.items.length ? 'Найдено моделей — '+group.items.length : 'Временно нет в наличии'}</span>
     </div>
-    <ul>${cards(group.items,src=>photos.get(src)?.thumb)}</ul>
+    <ul>${cards(group.items,src=>photos.get(src)?.thumb,group.size)}</ul>
     <aside><strong>Примерка в Aquamuse</strong>
       ${showroom(store)}
       <a href="kontakty.html">Контакты и запись</a> · <a href="podbor-byustgaltera-bishkek.html">Как проходит подбор</a>
@@ -253,8 +263,10 @@ async function build() {
   store.priceRange=require('../model.js').storeRange(items);
   const seller=Object.fromEntries(['@type','@id','name','url','telephone','address','image','priceRange','hasMap','geo','openingHours'].map(key=>[key,store[key]]));
   for (const item of pages) write(item.code.toLowerCase()+'.html',render(item,photos,groups,seller));
-  for (const group of groups) write(group.slug+'.html',renderCollection(group,groups,photos,mediaVersion,store));
-  const collectionUrls = groups.map(g=>'  <url><loc>'+groupUrl(g)+'</loc></url>').join('\n');
+  const sizes = sizeCollections(groups);
+  const allGroups = groups.concat(sizes);
+  for (const group of allGroups) write(group.slug+'.html',renderCollection(group,groups,photos,mediaVersion,store,sizes));
+  const collectionUrls = allGroups.filter(g=>g.items.length).map(g=>'  <url><loc>'+groupUrl(g)+'</loc></url>').join('\n');
   const guidesXml = require('./guides.cjs').guides({
     write,groups,header,footer,scripts:modelScripts,meta,version:digest(read('guides.css')).slice(0,12),
     style:template.match(/<link rel="stylesheet" href="styles\.css[^"]*">/)[0]
@@ -280,7 +292,7 @@ async function build() {
   if (!template.includes('<div class="catalog-help">')) throw Error('Missing directory anchor');
   write('catalog.html',template.replace('catalog-canonical.js','catalog-canonical.js?v='+digest(canonical).slice(0,12))
     .replace('</head>','  <link rel="stylesheet" href="collections.css?v='+collectionVersion+'">\n  <link rel="stylesheet" href="model.css?v='+version+'">\n</head>')
-    .replace('<div class="catalog-help">',()=>groupLinks(groups)+directory+'\n      <div class="catalog-help">'));
+    .replace('<div class="catalog-help">',()=>sizeLinks(sizes)+groupLinks(groups)+directory+'\n      <div class="catalog-help">'));
   for (const file of ['index.html','catalog.html','kontakty.html','razmery.html','podbor-byustgaltera-bishkek.html','korzina.html','izbrannoe.html']) {
     let html = withGuideLink(read(path.join(dir,file)));
     if (!['korzina.html','izbrannoe.html'].includes(file)) html = pageMeta(html,file);
@@ -292,7 +304,7 @@ async function build() {
     }
     if (file === 'index.html') {
       html = homeLinks(html,groups,items,photos).replace('</head>', '<link rel="stylesheet" href="collections.css?v='+collectionVersion+'">\n</head>')
-        .replace('</main>', () => '<div class="collection">'+groupLinks(groups)+'</div>\n  </main>');
+        .replace('</main>', () => '<div class="collection">'+sizeLinks(sizes)+groupLinks(groups)+'</div>\n  </main>');
     }
     write(file,html);
   }

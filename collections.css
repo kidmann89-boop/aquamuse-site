@@ -48,3 +48,9 @@
   .collection-tools { font-size: 14px; flex-wrap: wrap; }
   .collection aside { padding: 16px; }
 }
+
+.bra-sizes { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:22px 0; font-size:15px; }
+.bra-sizes strong { margin-right:8px; }
+.bra-sizes a, .bra-sizes span { display:grid; place-items:center; min-width:48px; min-height:44px; padding:0 12px; border:1px solid var(--line); border-radius:24px; color:var(--wine); }
+.bra-sizes a:is(:hover,:focus-visible), .bra-sizes span { background:var(--wine); border-color:var(--wine); color:white; }
+@media (max-width:760px) { .bra-sizes strong { width:100%; margin-bottom:4px; } }

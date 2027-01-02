@@ -65,6 +65,29 @@
     return groups.concat([...labels.values()].sort((a,b)=>a.name.localeCompare(b.name,'ru')));
   }
 
+  // Stable, curated URLs. Reuse the bra category so matching bottoms never enter a size page.
+  const sizeNotes = {
+    '70B':'Примеряя лифчик 70B, проверьте верхний край чашки. Если он отходит, сравните форму чашек у разных моделей.',
+    '70C':'У бюстгальтеров 70B и 70C одинаковая маркировка пояса. Если в 70B тесно только в чашке, примерьте 70C.',
+    '70D':'Если пояс 70D сидит ровно, а край чашки врезается, сравните эту же модель в 70E. В подборке указаны цены за 70D.',
+    '70E':'Если лифчик 70E удобен в чашках, но пояс тесный, на примерке можно сравнить его с 75D. Объём чашек будет близким.',
+    '75D':'Подбираете лифчик 75D? Поднимите руки на примерке. Если пояс сдвигается вверх, сравните посадку с 70E.',
+    '75E':'В бюстгальтере 75E проверьте, помещается ли грудь в чашке сбоку. Если пояс впору, а чашка тесная, сравните с 75F.',
+    '75F':'У 70F и 75F разный объём чашек. При выборе лифчика 75F проверьте глубину чашки и поддержку пояса без сильного натяжения бретелей.',
+    S:'У разных брендов размер S может отличаться. На примерке проверьте, прилегает ли пояс и хватает ли глубины чашки.',
+    M:'Если выбираете между S и M, сравните посадку одной модели в обоих размерах. Убедитесь, что пояс не смещается при движении.'
+  };
+  function sizeCollections(groups) {
+    const bras=groups.find(g=>g.slug==='byustgaltery')?.items || [];
+    return Object.entries(sizeNotes).map(([size,copy])=>({
+      slug:'byustgaltery-'+size.toLowerCase(), name:'Бюстгальтеры '+size, size, copy,
+      items:bras.flatMap(item=>{
+        const variants=item.variants.filter(v=>v.size===size);
+        return variants.length ? [{...item,variants}] : [];
+      })
+    }));
+  }
+
   function cards(items, thumb, size='', published=null) {
     return items.map((item,index)=>{
       const variants=item.variants.filter(v=>!size || v.size===size);
@@ -99,7 +122,7 @@
     const prefix=prices.some(p=>p!==low)?'Цены от ':'Цена ';
     return prefix+money(low)+'. '+group.copy;
   }
-  if (server) { module.exports={collections,cards,collectionSummary}; return; }
+  if (server) { module.exports={collections,sizeCollections,cards,collectionSummary}; return; }
   const main=document.querySelector('[data-collection]');
   const grid=main.querySelector('ul');
   const select=main.querySelector('select');
@@ -118,24 +141,27 @@
     if(schema) schema.textContent=window.aquamuseModels.json({...JSON.parse(schema.textContent),description:summary});
   }
   getCatalogSyncPayload().then(payload=>{
-    const group=collections(products(payload),payload.catalogOrder).find(g=>g.slug===main.dataset.collection);
+    const groups=collections(products(payload),payload.catalogOrder);
+    const group=(select ? groups : sizeCollections(groups)).find(g=>g.slug===main.dataset.collection);
     const items=group?.items || [];
     updateSummary(group?collectionSummary(group):intro.dataset.summary);
-    const sizes=[...new Set(items.flatMap(i=>i.variants.map(v=>v.size)))].sort((a,b)=>a.localeCompare(b,'ru',{numeric:true}));
-    for(const size of sizes) select.add(new Option(size,size));
-    select.disabled=!sizes.length;
+    if (select) {
+      const sizes=[...new Set(items.flatMap(i=>i.variants.map(v=>v.size)))].sort((a,b)=>a.localeCompare(b,'ru',{numeric:true}));
+      for(const size of sizes) select.add(new Option(size,size));
+      select.disabled=!sizes.length;
+    }
     const update=()=>{
-      grid.innerHTML=cards(items,src=>window.aquamusePhotos?.get(src),select.value,window.aquamusePages);
+      grid.innerHTML=cards(items,src=>window.aquamusePhotos?.get(src),group?.size || select?.value,window.aquamusePages);
       status.textContent=items.length?'Найдено моделей — '+grid.childElementCount:'Сейчас нет моделей в наличии. Откройте весь каталог.';
     };
-    select.addEventListener('change',update);
+    select?.addEventListener('change',update);
     update();
     if(!items.length) {
       const robots=document.createElement('meta');
       robots.name='robots';
       robots.content='noindex';
       document.head.append(robots);
-      document.querySelector('#collection-schema').remove();
+      document.querySelector('#collection-schema')?.remove();
     }
   }).catch(()=>{
     updateSummary(intro.dataset.summary);

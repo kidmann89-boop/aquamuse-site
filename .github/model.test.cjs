@@ -253,3 +253,25 @@ test('Collection descriptions use only available prices in the selected group',(
   assert.equal(collectionSummary({...bras,items:[]}),bras.copy);
   assert.equal(collectionSummary({...bras,slug:'komplekty-belya'}),bras.copy);
 });
+
+test('Size pages preserve order, isolate matching prices and cannot sell excluded variants',()=>{
+  const {sizeCollections,collectionSummary}=require('../collections.js');
+  const data=feed(row('70D',500),row('75D',6000,{size_discounts:{'75D':10}}),
+    row('75D',7000,{},1,'AQ7'),row('75D',200,{},0,'AQ8'),
+    row('75D',200,{is_visible:false},1,'AQ9'),row('S',200,{name:'Трусы'},1,'AQ10'),
+    row('75D',100,{coming_soon:true},1,'AQ11'));
+  const items=products(data);
+  const pages=sizeCollections(collections(items,['AQ7','AQ6']));
+  const chosen=pages.find(g=>g.size==='75D');
+  assert.equal(chosen.slug,'byustgaltery-75d');
+  assert.deepEqual(chosen.items.map(i=>i.code),['AQ7','AQ6']);
+  assert.deepEqual(chosen.items[1].variants,[{size:'75D',price:5400}]);
+  assert.equal(items.get('AQ6').variants.length,2);
+  assert.match(collectionSummary(chosen),/^Цены от 5 400 сом/);
+  const html=cards(chosen.items,()=>'',chosen.size);
+  assert.match(html,/catalog.html#product=AQ6&amp;size=75D/);
+  assert.doesNotMatch(html,/70D|AQ8|AQ9|AQ11/);
+  assert.equal(pages.find(g=>g.size==='S').items.length,0);
+  assert.equal(new Set(pages.map(g=>g.slug)).size,pages.length);
+  assert(sizeCollections([]).every(g=>!g.items.length));
+});
