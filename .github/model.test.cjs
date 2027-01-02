@@ -239,3 +239,17 @@ test('Admin sends 1 as one percent both in product pages and interactive catalog
   const parser=vm.runInNewContext(source.slice(source.indexOf('const parseDiscountPercent ='),source.indexOf('const normalizeCatalogProductCode ='))+'\nparseDiscountPercent');
   assert.deepEqual([1,'1%',0.15,20,95].map(parser),[1,1,15,20,95]);
 });
+
+test('Collection descriptions use only available prices in the selected group',()=>{
+  const {collectionSummary}=require('../collections.js');
+  const data=feed(row('70D',4000),row('75F',8000,{size_discounts:{'75F':15}}),row('80G',1000,{},0,'AQ7'));
+  const groups=collections(products(data),data.catalogOrder);
+  const bras=groups.find(g=>g.slug==='byustgaltery');
+  assert.equal(bras.name,'Бюстгальтеры');
+  assert.match(collectionSummary(bras),/^Цены от 4 000 сом\. Подберите лифчик/);
+  for(const slug of ['chashki-f-g-h','skidki']) {
+    assert.match(collectionSummary(groups.find(g=>g.slug===slug)),/^Цена 6 800 сом\./);
+  }
+  assert.equal(collectionSummary({...bras,items:[]}),bras.copy);
+  assert.equal(collectionSummary({...bras,slug:'komplekty-belya'}),bras.copy);
+});

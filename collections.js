@@ -9,21 +9,21 @@
   const description = i => i.name+' '+i.fit;
   const bra = i => !isBottom(i);
   const categories = [
-    ['byustgaltery','Бюстгальтеры','Сравните бюстгальтеры по размеру и цене. Если выбираете между двумя размерами, их можно примерить в шоуруме Aquamuse в Бишкеке.', i=>!isBottom(i)],
-    ['trusy','Женские трусы','Выберите размер, чтобы посмотреть трусы в наличии и цену каждой модели. В коллекции встречаются и буквенные, и числовые размеры.', isBottom],
-    ['dlya-kormleniya','Бюстгальтеры для кормления','Модели для кормления с разными формами чашек. На примерке в Бишкеке можно проверить поддержку пояса и удобство застёжек.',
+    ['byustgaltery','Бюстгальтеры','Подберите лифчик по размеру, форме чашки и цене. Если сомневаетесь между двумя размерами, сравните посадку на примерке в Aquamuse.', i=>!isBottom(i)],
+    ['trusy','Женские трусы','Сравните слипы, стринги и модели с высокой посадкой. Выберите размер, чтобы увидеть доступные модели и цены. Заказ в WhatsApp.', isBottom],
+    ['dlya-kormleniya','Бюстгальтеры для кормления','Выберите лифчик для кормления по размеру и цене. В шоуруме Aquamuse можно проверить, удобно ли открыть чашку одной рукой.',
       i=>!isBottom(i) && /для (?:беременных и )?корм(?:ления|ящих)/i.test(i.name+' '+i.fit)],
-    ['bez-kostochek','Бюстгальтеры без косточек','Бюстгальтеры и мягкие топы без косточек. Обратите внимание на ширину пояса и форму чашек. Посадку можно сравнить на примерке.',
+    ['bez-kostochek','Бюстгальтеры без косточек','Ищете лифчик без косточек? Сравните ширину пояса, форму чашек и цены. Примерить модели можно на Медерова, 44/1 в Бишкеке.',
       i=>!isBottom(i) && /без косточек/i.test(i.name+' '+i.fit)],
-    ['chashki-f-g-h','Бюстгальтеры с чашками F, G и H','Если подбираете бюстгальтер для большой груди, сверяйте букву чашки вместе с обхватом под грудью. Например, у 70F и 75F объём чашки разный. Выберите свой размер, чтобы сравнить цены.',bra,fullCup],
-    ['byustgaltery-bolshih-razmerov','Бюстгальтеры больших размеров','Здесь собраны модели с маркировкой XL и больше. Если на вашем бюстгальтере указан обхват и буква чашки, посмотрите также подборку F, G и H.',bra,large],
+    ['chashki-f-g-h','Бюстгальтеры с чашками F, G и H','Как подобрать лифчик для большой груди? У 70F и 75F разный объём чашки. Выберите обхват и чашку, чтобы сравнить модели и цены в Бишкеке.',bra,fullCup],
+    ['byustgaltery-bolshih-razmerov','Бюстгальтеры больших размеров','Лифчики больших размеров с маркировкой XL и выше. Сравните цены и посадку. Для размеров с обхватом и буквой чашки есть подборка F, G и H.',bra,large],
     ['kruzhevnoe-bele','Кружевное бельё','Бюстгальтеры и трусы с кружевом в Бишкеке. В описании модели можно уточнить, где расположено кружево — на чашках, поясе или боковых вставках.',
       i=>/кружев/i.test(description(i)) && !/без кружева|без кружевных/i.test(description(i))],
-    ['myagkaya-chashka','Бюстгальтеры с мягкой чашкой','Сравните мягкие чашки из сетки и кружева. Если важна посадка без косточек, проверьте конструкцию в описании модели. У мягкой чашки тоже могут быть косточки.',
+    ['myagkaya-chashka','Бюстгальтеры с мягкой чашкой','Сравните лифчики с мягкой чашкой из сетки и кружева. У мягкой чашки тоже могут быть косточки. Проверьте конструкцию в карточке модели.',
       i=>bra(i) && /мягк(?:ая|ой|ую|ие|ими) (?:(?:кружевн|сетчат|прозрачн)[а-яё]+ )?чашк/i.test(description(i))],
     ['besshovnye-byustgaltery','Бесшовные бюстгальтеры','Бесшовные бюстгальтеры для ношения под облегающей одеждой. Сравните доступные размеры и проверьте на примерке, как прилегают края чашек.',
       i=>bra(i) && /бесшовн(?:ый|ые|ое|ая) (?:бра|топ|бюстгальтер|бель[её])|(?:бра|топ|бюстгальтер) бесшовный/i.test(description(i))],
-    ['skidki','Женское бельё со скидкой','Цены уже указаны со скидкой. У одной модели скидка может действовать только на отдельные размеры. Выберите размер, чтобы увидеть предложения именно для него.',
+    ['skidki','Женское бельё со скидкой','Скидки на бельё в Бишкеке зависят от размера. Выберите свой размер, чтобы увидеть модели в наличии и цену с учётом скидки.',
       ()=>true,(v,i)=>i.discountedSizes.includes(v.size)],
     ['novinki','Новинки нижнего белья','Новые поступления Aquamuse в Бишкеке. Выберите размер, чтобы сравнить модели в наличии и узнать цену перед примеркой.',i=>i.isNew]
   ];
@@ -46,7 +46,7 @@
       bottoms:sorted.filter(b=>isBottom(b) && i.related.includes(b.code))
     })).filter(i=>i.bottoms.length);
     if (sets.length) groups.push({slug:'komplekty-belya',name:'Комплекты нижнего белья',
-      copy:'Выберите размер бюстгальтера, затем подберите к нему трусы из списка под карточкой. Верх и низ продаются отдельно. Для каждой вещи указаны свои цена и размеры.',items:sets});
+      copy:'Подберите трусы к бюстгальтеру и выберите размер каждой вещи отдельно. Верх и низ продаются по отдельности, цены указаны для каждой модели.',items:sets});
     const labels = new Map();
     for (const i of sorted) {
       const key = brandKey(i.brand);
@@ -90,7 +90,16 @@
         e(variants.map(v=>v.size).join(' · '))+'</small></a>'+matches+'</li>';
     }).join('\n');
   }
-  if (server) { module.exports={collections,cards}; return; }
+  function collectionSummary(group) {
+    // A set card lists the two pieces separately. Its top price is not a set price.
+    if (group.slug==='komplekty-belya') return group.copy;
+    const prices=group.items.flatMap(i=>i.variants.map(v=>v.price));
+    if (!prices.length) return group.copy;
+    const low=Math.min(...prices);
+    const prefix=prices.some(p=>p!==low)?'Цены от ':'Цена ';
+    return prefix+money(low)+'. '+group.copy;
+  }
+  if (server) { module.exports={collections,cards,collectionSummary}; return; }
   const main=document.querySelector('[data-collection]');
   const grid=main.querySelector('ul');
   const select=main.querySelector('select');
@@ -100,9 +109,18 @@
   }
   grid.addEventListener('error',event=>fallback(event.target),true);
   grid.querySelectorAll('img').forEach(img=>{if(img.complete && !img.naturalWidth) fallback(img);});
+  const intro=main.querySelector('[data-summary]');
+  function updateSummary(summary) {
+    intro.textContent=summary;
+    document.querySelectorAll('meta[name="description"],meta[property="og:description"],meta[name="twitter:description"]')
+      .forEach(meta=>meta.content=summary);
+    const schema=document.querySelector('#collection-schema');
+    if(schema) schema.textContent=window.aquamuseModels.json({...JSON.parse(schema.textContent),description:summary});
+  }
   getCatalogSyncPayload().then(payload=>{
     const group=collections(products(payload),payload.catalogOrder).find(g=>g.slug===main.dataset.collection);
     const items=group?.items || [];
+    updateSummary(group?collectionSummary(group):intro.dataset.summary);
     const sizes=[...new Set(items.flatMap(i=>i.variants.map(v=>v.size)))].sort((a,b)=>a.localeCompare(b,'ru',{numeric:true}));
     for(const size of sizes) select.add(new Option(size,size));
     select.disabled=!sizes.length;
@@ -120,6 +138,7 @@
       document.querySelector('#collection-schema').remove();
     }
   }).catch(()=>{
+    updateSummary(intro.dataset.summary);
     status.textContent='Не удалось обновить данные. Уточните цены и наличие в каталоге.';
     grid.querySelectorAll('strong,small').forEach(el=>el.hidden=true);
   });

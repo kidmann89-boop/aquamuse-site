@@ -50,7 +50,7 @@ function pageMeta(html,file) {
   return html.replace('</head>',()=> '  '+og+meta({title,summary,image,alt:title})+'\n</head>');
 }
 
-const {collections,cards} = require('../collections.js');
+const {collections,cards,collectionSummary} = require('../collections.js');
 const {homeLinks,related} = require('./home.cjs');
 const {publicFit} = require('./fit.cjs');
 const collectionVersion = digest(read('collections.js')+read('collections.css')).slice(0,12);
@@ -73,11 +73,12 @@ function showroom(store) {
 
 function renderCollection(group, groups, photos, mediaVersion, store) {
   const url = groupUrl(group);
+  const summary = collectionSummary(group);
   const name = (group.brand?'Бельё ':'')+group.name;
   const title = name+' в Бишкеке — цены и размеры | Aquamuse';
   const image = photos.get(group.items[0].images[0])?.preview || site+'assets/hero-catalog.jpg';
   const schema = {
-    '@context':'https://schema.org','@type':'CollectionPage',url,name,description:group.copy,
+    '@context':'https://schema.org','@type':'CollectionPage',url,name,description:summary,
     inLanguage:'ru',image,about:group.brand?{'@type':'Brand',name:group.name}:undefined,
     breadcrumb:{'@type':'BreadcrumbList',itemListElement:[
       ['Aquamuse',site],['Каталог белья',site+'catalog.html'],[name,url]
@@ -91,14 +92,14 @@ function renderCollection(group, groups, photos, mediaVersion, store) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${e(title)}</title>
-  <meta name="description" content="${e(group.copy)}">
+  <meta name="description" content="${e(summary)}">
   <link rel="canonical" href="${url}">
   <meta property="og:type" content="website">
   <meta property="og:title" content="${e(title)}">
-  <meta property="og:description" content="${e(group.copy)}">
+  <meta property="og:description" content="${e(summary)}">
   <meta property="og:url" content="${url}">
   <meta property="og:image" content="${e(image)}">
-  ${meta({title,summary:group.copy,image,alt:group.items[0].name,square:image.endsWith('-share.jpg')})}
+  ${meta({title,summary,image,alt:group.items[0].name,square:image.endsWith('-share.jpg')})}
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   ${template.match(/<link rel="stylesheet" href="styles\.css[^"]*">/)[0]}
   <link rel="stylesheet" href="collections.css?v=${collectionVersion}">
@@ -113,7 +114,7 @@ function renderCollection(group, groups, photos, mediaVersion, store) {
   <main class="collection" data-collection="${group.slug}">
     <nav aria-label="Навигация"><a href="catalog.html">← Весь каталог</a></nav>
     <h1>${e(name)} в Бишкеке</h1>
-    <p>${e(group.copy)}</p>
+    <p data-summary="${e(group.copy)}">${e(summary)}</p>
     <div class="collection-tools">
       <label>${group.slug==='komplekty-belya'?'Размер бюстгальтера':'Размер'} <select disabled><option value="">Все размеры</option></select></label>
       <a href="razmery.html">Узнать свой размер</a>
